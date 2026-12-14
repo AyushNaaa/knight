@@ -21,12 +21,17 @@ if(devices)await p.addInitScript(()=>{
 const errors=[]
 p.on('pageerror',e=>{errors.push(e.message);console.error(e)})
 p.on('console',m=>{if(['warning','error'].includes(m.type())&&!m.text().includes('Program Info Log'))console.log(m.text().slice(0,1400))
-  if(m.type()==='error')errors.push(m.text())})
+  if(m.type()==='error')errors.push(m.location().url+' '+m.text())})
 p.on('response',r=>{if(!r.ok())console.warn('HTTP',r.status(),r.url())})
 const shot=name=>p.screenshot({path:file+name+'.jpg',type:'jpeg',quality:94,timeout:60000})
 try{
  const start=Date.now()
  await p.goto(url+'?debug',{waitUntil:'domcontentloaded',timeout:90000})
+ const resources=await p.evaluate(()=>['icon','apple-touch-icon','manifest'].map(rel=>document.querySelector('link[rel="'+rel+'"]').href))
+ for(const resource of resources){
+   assert.ok(resource.startsWith(new URL('./',url).href),resource)
+   assert.ok((await p.request.get(resource)).ok(),resource)
+ }
  await p.waitForSelector('#dawn.ready,#dawn.error',{state:'attached',timeout:210000})
  console.log('Startup',Date.now()-start,await p.locator('#dawn-message').textContent())
  assert.equal(await p.locator('#dawn.error').count(),0)

@@ -34,7 +34,7 @@ The production Chrome run completed with zero detected script or console errors.
 - [x] Rerun the unit suite and the extended Chrome island tour.
 - [x] Check touch rotation and controller emulation in Chrome.
 - [x] Repeat the final gameplay suite and verify all five new spans in both directions.
-- [ ] Deploy the verified revision and check the live game.
+- [x] Deploy the verified revision and check the live game. The first live run finished the gameplay checks but caught HTTP 404 errors for domain-root metadata. Use project-relative links for the manifest, touch icon and favicon, and keep the project directory on the framed link.
 
 ## Previous release
 

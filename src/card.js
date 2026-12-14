@@ -18,5 +18,5 @@ const arrow='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="cur
 
 // A real link, not a script: a browser lets a framed page open one in a
 // new tab, and a frame that may not open tabs just ignores it.
-export const fullGame=origin=>`<a id="open-full" href="${escape(new URL('/',origin).href)}" target="_blank" rel="noopener" `+
+export const fullGame=origin=>`<a id="open-full" href="${escape(new URL('./',origin).href)}" target="_blank" rel="noopener" `+
   `aria-label="Open full game"><span>${arrow}<span class="label">Open full game</span></span></a>`

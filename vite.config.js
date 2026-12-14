@@ -141,7 +141,7 @@ function bootstrap(html,version){
   }
   if(!(${framed})())start()
   else{
-    document.body.insertAdjacentHTML('afterbegin',${JSON.stringify(fullGame(site.origin))})
+    document.body.insertAdjacentHTML('afterbegin',${JSON.stringify(fullGame(site.origin+'/'))})
     const poster=document.createElement('button')
     poster.type='button'
     poster.id='poster'

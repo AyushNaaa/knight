@@ -1,6 +1,7 @@
 # Lessons
 
 ## Release verification
+- On project Pages use relative paths for the icons and web app manifest. Test each response and validate the framed link against the project directory.
 - Follow the active renderer through its feature flags. The archipelago uses river/channel.js, so changing only the fallback water mesh leaves the new channels empty.
 - Verify acceleration before an encounter with traffic. Use controlled geometry for collision distances, then check the live streets separately.
 - Check the full cape after deployment as well as the first activation frame.
