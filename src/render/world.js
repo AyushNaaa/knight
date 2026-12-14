@@ -319,7 +319,12 @@ void main(){
   // Emitters punch through the haze a little longer.
   float keep=clamp(gray(emit)*.15,0.,.6);
   col=mix(col,fogColor,fog*(1.-keep));
-  col+=uFlash*vec3(1.,.3,.2)*.0;
+  // Lightning: a cold flash from above, strongest on tops and high faces.
+  if(uFlash>.001){
+    float face=clamp(N.y*.7+.3+dot(N,normalize(vec3(-.4,.6,.5)))*.4,0.,1.);
+    float toward=smoothstep(-.2,.8,dot(N,normalize(vec3(-.4,.6,.5))));
+    col+=vec3(.55,.6,1.)*uFlash*face*toward*(.05+base*2.6)*smoothstep(-40.,200.,p.y)*(1.-fog*.7);
+  }
   gl_FragColor=vec4(col,1.);
 }
 `

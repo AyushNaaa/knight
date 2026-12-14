@@ -19,6 +19,7 @@ export function createSky(shared) {
     fragmentShader: /* glsl */`
       precision highp float;
       ${skyGLSL}
+      uniform float uFlash;
       varying vec3 vDir;
       void main(){
         vec3 d=normalize(vDir);
@@ -62,6 +63,11 @@ export function createSky(shared) {
         float edge=smoothstep(.0,.25,cloud)*(1.-smoothstep(.25,.75,cloud));
         c=mix(c,body,cloud*.92);
         c+=vec3(1.,.18,.06)*edge*rimLight*.55;
+        // Lightning inside the cloud deck.
+        if(uFlash>.001){
+          float bolt=smoothstep(.2,.8,cloud+.3*fbm(uv*3.+uTime))*uFlash;
+          c+=vec3(.8,.75,1.2)*bolt*2.2+vec3(.35,.3,.6)*uFlash*smoothstep(.0,.5,y)*.6;
+        }
         // Faint stars high up, mostly drowned by the city.
         vec2 sg=d.xz/(d.y+.4)*220.;
         float star=step(.9975,hash12(floor(sg)))*smoothstep(.45,.9,y)*(1.-cloud);

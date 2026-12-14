@@ -43,6 +43,14 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
 
   // --- style: a chain of moves builds a multiplier ---------------------------
   const style = { score: 0, chain: 0, mult: 1, best: +(localStorage.getItem('vanta.best') || 0) }
+  // Punch: camera shake, a kick of the lens and moments of slow motion.
+  const punch = { shake: 0, fov: 0, slow: 0, slowScale: 1, applied: 0 }
+  function kick(shake = 0, fov = 0, slow = 0, scale = .45) {
+    punch.shake = Math.max(punch.shake, shake)
+    punch.fov = Math.max(punch.fov, fov)
+    if (slow > punch.slow) { punch.slow = slow; punch.slowScale = scale }
+  }
+
   function award(points, text, kind = '', fill = .25) {
     style.score += points * style.mult
     style.chain = Math.min(1, style.chain + fill)
@@ -74,11 +82,13 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     const speed = a.velocity.length()
     if (a.mode === 'swing' && was !== 'swing') {
       if (fall > 22) ctx.flourish('burst', a.anchor || p, ss(fall, 22, 58) * .75 + .35)
+      kick(.12 + .35 * ss(fall, 25, 70), 2 * ss(fall, 25, 70))
       award(40, '', '', .08)
       sound?.catch(Math.min(1, speed / 60))
     }
     if (a.mode === 'land' && was !== 'land') {
       if (a.impact > 17) ctx.flourish('impact', p, ss(a.impact, 17, 44) * .9 + .3)
+      kick(.2 + .9 * ss(a.impact, 12, 45))
       sound?.land(Math.min(1, (a.impactSpeed || 0) / 40))
       if ((a.impactSpeed > 26 || a.impact > 24)) award(250, 'HERO LANDING', 'big', .35)
       else if (airTime > 2.5) award(60, '', '', .05)
@@ -87,7 +97,7 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     if (a.releaseAge < lastRelease && a.releaseAge < .05) {
       const q = a.releaseQuality || 0
       if (a.move !== 'launch') {
-        if (q > .8) award(160, 'PERFECT RELEASE', '', .3)
+        if (q > .8) { award(160, 'PERFECT RELEASE', '', .3); kick(.1, 5, .2, .5) }
         else if (q > .5) award(80, 'CLEAN RELEASE', '', .18)
         else award(20, '', '', .05)
       }
@@ -105,10 +115,11 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     lastAscent = !!a.ascent
     if (a.glide && !wasGlide) { sound?.wings(true); swooped = false }
     if (!a.glide && wasGlide) sound?.wings(false)
-    if (a.glide && !swooped && speed > 68) { swooped = true; award(220, 'SWOOP', 'cool', .3) }
+    if (a.glide && !swooped && speed > 68) { swooped = true; award(220, 'SWOOP', 'cool', .3); kick(.15, 6, .18, .6) }
     wasGlide = a.glide
     if (a.boostAge < lastBoost && a.boostAge < .05) {
       ctx.flourish('boost', hero.root.position.clone().add(new T.Vector3(0, .2, 0)), 1)
+      kick(.35, 9)
       hero.boost()
       sound?.boost()
     }
@@ -185,10 +196,14 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
   }
 
   let hudTime = 0
-  const debug = { freeze: false }
+  const storm = { next: 12, t: 9 }
+  const debug = { freeze: false, storm, punch }
   function frame(dt) {
+    // Take back last frame's lens kick before the lens eases its own FOV.
+    if (punch.applied) { camera.fov -= punch.applied; punch.applied = 0; camera.updateProjectionMatrix() }
     if (!paused && !debug.freeze) {
       if (hold > 0) { hold -= dt; dt = 0 }
+      if (punch.slow > 0) { punch.slow -= dt; dt *= punch.slowScale }
       acc += dt
       let steps = 0
       while (acc >= BEAT && steps < 4) { tick(); acc -= BEAT; steps++ }
@@ -201,6 +216,29 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     stage.finish.focus.value = lens.focus
     stage.finish.paused.value += ((paused && started ? 1 : 0) - stage.finish.paused.value) * Math.min(1, dt * 8)
     placeMarks()
+    // Shake and lens kick, applied over the lens's own placement.
+    punch.shake *= Math.exp(-dt * 7)
+    punch.fov *= Math.exp(-dt * 5)
+    if (punch.shake > .005 && !paused) {
+      const k = punch.shake * .5
+      camera.position.x += (Math.random() - .5) * k
+      camera.position.y += (Math.random() - .5) * k
+      camera.position.z += (Math.random() - .5) * k
+      camera.rotation.z += (Math.random() - .5) * k * .04
+    }
+    if (punch.fov > .05) { camera.fov += punch.fov; punch.applied = punch.fov; camera.updateProjectionMatrix() }
+    // Lightning now and then: a double flicker, thunder a moment later.
+    if (!paused) {
+      storm.next -= dt
+      if (storm.next < 0) {
+        storm.next = 18 + Math.random() * 30
+        storm.t = 0
+        sound?.thunder?.(1.2 + Math.random() * 2)
+      }
+      storm.t += dt
+      const f = storm.t < .08 ? 1 : storm.t < .16 ? .2 : storm.t < .26 ? .8 : Math.max(0, 1 - (storm.t - .26) * 3)
+      shared.uFlash.value = f * (storm.t < 1 ? 1 : 0)
+    }
     // Opening shot: the camera swoops in from the skyline to the shoulder.
     if (intro.t < intro.length) {
       intro.t += dt

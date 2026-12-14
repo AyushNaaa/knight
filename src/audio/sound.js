@@ -273,6 +273,13 @@ export function createSound() {
       tone(t, .5, { type: 'triangle', f0: hz(r), gain: .14 })
       tone(t + .06, .6, { type: 'sine', f0: hz(r + 7), gain: .1 })
     },
+    thunder(delay = 1.5) {
+      if (!ctx || !started) return
+      const t = ctx.currentTime + delay
+      burst(t, 2.8, { type: 'lowpass', f0: 600, f1: 60, q: .5, gain: .55, attack: .05 })
+      burst(t + .1, 1.6, { type: 'lowpass', f0: 1800, f1: 120, q: .7, gain: .25, attack: .01 })
+      tone(t, 1.6, { f0: 55, f1: 30, gain: .4, attack: .04 })
+    },
     shard() {
       if (!ctx || !started) return
       const t = ctx.currentTime
