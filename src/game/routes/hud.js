@@ -5,9 +5,9 @@ const style = `
 .ink-route {
   --left:env(safe-area-inset-left,0px);
   --top:env(safe-area-inset-top,0px);
-  --paper:#ffedcf;
-  --light:#ffbd75;
-  --ink:#201b34;
+  --paper:#f4edf0;
+  --light:#ff3352;
+  --ink:#0b0609;
   position:fixed;
   inset:0;
   z-index:1;
@@ -32,7 +32,7 @@ const style = `
   width:var(--map);
   height:var(--map);
   border-radius:50%;
-  filter:drop-shadow(0 3px 0 #161328a0);
+  filter:drop-shadow(0 3px 0 #0c0508a0);
 }
 .ink-route.mapped .watch {left:calc(var(--left) + clamp(12px, 2vw, 36px) + var(--map) + 10px)}
 .ink-route .face {
@@ -43,7 +43,7 @@ const style = `
   grid-template-columns:92px 37px;
   align-items:center;
   gap:1px 6px;
-  background:#161328e8;
+  background:#0c0508e8;
   clip-path:polygon(2% 3%,91% 0,84% 2%,100% 1%,97% 87%,98% 83%,97% 95%,52% 100%,0 95%,1% 52%,0 60%);
 }
 .ink-route .leg, .ink-route time {
@@ -81,8 +81,8 @@ const style = `
   clip-path:polygon(0 9%,100% 0,97% 88%,3% 100%);
   transform:rotate(-2deg);
 }
-.ink-route .split.ahead {background:#5fe3cb}
-.ink-route .split.behind {background:#ff8f7c}
+.ink-route .split.ahead {background:#5ee0ff}
+.ink-route .split.behind {background:#ff5c73}
 .ink-route .hint {
   position:absolute;
   top:calc(var(--top) + 4.5%);
@@ -108,7 +108,7 @@ const style = `
   left:clamp(calc(var(--left) + var(--l)),var(--x),calc(100% - env(safe-area-inset-right,0px) - var(--r)));
   top:calc(clamp(calc(var(--top) + var(--t)),var(--y),calc(100% - env(safe-area-inset-bottom,0px) - var(--b))) + var(--dy,0px));
   text-align:center;
-  filter:drop-shadow(0 1px 1px #160e23aa);
+  filter:drop-shadow(0 1px 1px #0c0508aa);
 }
 .ink-route .tip.thumbs {
   --edge:clamp(18px,5vw,60px);
@@ -126,7 +126,7 @@ const style = `
 .ink-route .tip .pulse {animation:ink-pulse 1.1s ease-in-out infinite}
 @keyframes ink-pulse {50% {scale:1.12}}
 @media(prefers-reduced-motion:reduce){.ink-route .tip .pulse {animation:none}}
-.ink-route .tip.past svg {filter:drop-shadow(0 1px 2px #130c24)}
+.ink-route .tip.past svg {filter:drop-shadow(0 1px 2px #0a0406)}
 .ink-route .tip .chevron {display:none;width:44px;height:30px;margin:2px auto 0}
 .ink-route .tip.mark {translate:0 -100%;margin-top:-6px}
 .ink-route .tip.mark .chevron {display:block}
@@ -138,9 +138,9 @@ const style = `
   color:var(--paper);
   font:italic 800 25px/1 'Barlow Condensed',sans-serif;
   padding:4px 10px 5px;
-  border:2px solid #47d8c7;
+  border:2px solid #3fd6ff;
   white-space:nowrap;
-  background:#161328df;
+  background:#0c0508df;
   clip-path:polygon(0 8%,100% 0,96% 91%,3% 100%);
 }
 @media(max-height:480px),(max-width:450px){
@@ -163,9 +163,9 @@ const markup = `<style>${style}</style>
       <span class="total" aria-live="polite"></span>
       <time role="timer"></time>
       <svg class="quill" viewBox="0 0 38 24" aria-hidden="true">
-        <path fill="#39d7be" d="M4 9Q13 10 16 17Q9 16 7 13L13 14Q6 12 4 9M22 17Q25 11 34 9L27 14L32 13Q26 17 22 17M12 18L16 19L12 20Z M21 19L27 18L25 20Z"/>
-        <path fill="#ffbd75" d="M1 2C6 6 17 3 17 17Q14 11 10 10L14 10Q6 9 1 2M21 17C20 4 29 9 37 2L31 9L24 12L30 10Z"/>
-        <path fill="#fff1d6" d="M2 3Q16 5 16 12Q13 8 2 3M22 12Q24 7 35 4Z"/>
+        <path fill="#33ccff" d="M4 9Q13 10 16 17Q9 16 7 13L13 14Q6 12 4 9M22 17Q25 11 34 9L27 14L32 13Q26 17 22 17M12 18L16 19L12 20Z M21 19L27 18L25 20Z"/>
+        <path fill="#ff3352" d="M1 2C6 6 17 3 17 17Q14 11 10 10L14 10Q6 9 1 2M21 17C20 4 29 9 37 2L31 9L24 12L30 10Z"/>
+        <path fill="#f6eef1" d="M2 3Q16 5 16 12Q13 8 2 3M22 12Q24 7 35 4Z"/>
       </svg>
     </div>
     <span class="split" hidden></span>
@@ -174,12 +174,12 @@ const markup = `<style>${style}</style>
   <div class="hint" hidden>Hit every sphere</div>
   <div class="tip" aria-hidden="true">
     <svg class="arrow pulse" viewBox="0 0 32 28">
-      <path fill="#47d8c7" stroke="#161328" stroke-width="3" stroke-linejoin="round" d="M2 2L31 14L2 26L9 14Z"/>
-      <path fill="#d8fff8" d="M6 5L26 14L11 13Z"/>
+      <path fill="#3fd6ff" stroke="#0c0508" stroke-width="3" stroke-linejoin="round" d="M2 2L31 14L2 26L9 14Z"/>
+      <path fill="#dff7ff" d="M6 5L26 14L11 13Z"/>
     </svg>
     <span class="range"></span>
     <svg class="chevron pulse" viewBox="0 0 28 18">
-      <path fill="#47d8c7" stroke="#161328" stroke-width="2.6" stroke-linejoin="round" d="M2 2L14 8L26 2L14 16Z"/>
+      <path fill="#3fd6ff" stroke="#0c0508" stroke-width="2.6" stroke-linejoin="round" d="M2 2L14 8L26 2L14 16Z"/>
     </svg>
   </div>`
 

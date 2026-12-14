@@ -23,6 +23,8 @@ function markup() {
           <span>${key('E')} Hold to swing</span>
           <span>${key('Space')} Jump</span>
           <span>${key('Q')} Dive</span>
+          <span>${key('X')} Glide</span>
+          <span>${key('Z')} Jets</span>
           <span>${key('Click')} <i>or drag</i> to look</span>
           <span class="summit-key">${key('R')} Restart</span>
           <span>${key('Esc')} Controls</span>
@@ -31,12 +33,14 @@ function markup() {
         <div class="gamepad">
           <span>${key('A')} Jump</span>
           <span>${key('RT')} Hold to swing</span>
+          <span>${key('X')} Glide</span>
+          <span>${key('Y')} Jets</span>
           <span>${key('Menu')} <i>Controls &amp;</i> Restart</span>
         </div>
       </div>
       <div class="pad">
         <div class="stick" aria-hidden="true">${ring}<i></i></div>
-        ${touch('jump','Jump')}${touch('dive','Dive')}${touch('grip','Hold and drag to swing')}
+        ${touch('jump','Jump')}${touch('dive','Dive')}${touch('grip','Hold and drag to swing')}${touch('glide','Hold to glide')}${touch('jet','Fire the jets')}
       </div>
       <button class="pause" type="button" data-do="togglePause" aria-label="Pause and show controls"
               aria-keyshortcuts="P Escape" aria-haspopup="dialog">${ring}${icon('pause')}</button>
@@ -55,6 +59,7 @@ function markup() {
             ${control('Walk / Sprint','Hold '+key('C')+' / '+key('Shift'))}
             ${control('Swing / Dive','Hold '+key('E')+' / '+key('Q'))}
             ${control('Zip / Corner',key('Space')+' in air / '+key('E')+' + '+key('A')+key('D'))}
+            ${control('Glide / Jets','Hold '+key('X')+' / '+key('Z'))}
             ${control('Look','Click, drag or arrows')}
             ${control('Face sphere',key('F'))}
             ${control('Zoom','Scroll wheel')}
@@ -73,12 +78,13 @@ function markup() {
             ${control('Jump / Dive',key('A')+' / '+key('B'))}
             ${control('Swing','Hold '+key('RT'))}
             ${control('Zip / Corner',key('A')+' in air / '+key('RT')+' + stick')}
+            ${control('Glide / Jets','Hold '+key('X')+' / '+key('Y'))}
             ${control('Look','Right stick')}
             ${control('Face sphere','Click right stick')}
             ${control('Zoom',key('LB')+' / '+key('RB'))}
             ${control('Choose / Back','D-pad · '+key('A')+' / '+key('B'))}
           </dl>
-          <p>Move into walls to climb.<br>Release on the upswing to soar.</p>
+          <p>Move into walls to climb. Release on the upswing to soar.<br>Wings and jets: also the right and left mouse buttons once the mouse is captured.</p>
         </div>
         <div class="options">
           ${config('board','Leaderboard','trophy','Tab')}
@@ -205,7 +211,7 @@ export function overlay(on, state, invoke) {
     const {sound,music,night} = state
     option('toggleEffects',sound,sound?'Sound on':'Sound off',sound?'sound':'muted')
     option('toggleMusic',music,music?'Music on':'Music off',music?'music':'quiet')
-    option('toggleNight',night,night?'Dusk':'Sunset',night?'moon':'sun')
+    option('toggleNight',night,night?'Neon night':'Sunset',night?'moon':'sun')
     // Auto picks the level from frame times. High and Low hold it.
     grade.textContent = state.quality[0].toUpperCase()+state.quality.slice(1)+' graphics'
     if (fade && (state.boundary || state.paused || state.hide)) {

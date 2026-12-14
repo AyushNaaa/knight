@@ -57,6 +57,10 @@ async function pack(){
   await mkdir('out',{recursive:true})
   await writeFile('out/pack.bin',pack)
   console.log('Scene',Math.round(pack.length/1024)+' KiB')
+  // The neo-city props (scripts/props.py), compressed alongside.
+  const props=await encode(await io.read('art/props.glb'))
+  await writeFile('out/props.glb',props)
+  console.log('Props',Math.round(props.length/1024)+' KiB')
 }
 
 await pack()

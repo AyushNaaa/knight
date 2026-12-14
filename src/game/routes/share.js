@@ -34,16 +34,16 @@ function dusk(c) {
   const sky = c.createLinearGradient(0,0,0,H)
   sky.addColorStop(0,'#2a1d4d')
   sky.addColorStop(.55,'#b3505c')
-  sky.addColorStop(1,'#ffbd75')
+  sky.addColorStop(1,'#ff3352')
   c.fillStyle = sky
   c.fillRect(0,0,W,H)
-  c.fillStyle = '#18152f'
+  c.fillStyle = '#0c0508'
   let x = 380
   for (const [w,h] of [[70,210],[46,320],[90,170],[58,400],[84,250],[40,300],[96,190],[66,360],[110,230],[60,280],[90,330]]) {
     c.fillRect(x,H-h,w,h)
     x += w+8
   }
-  for (const [color,width] of [['#201b34',96],['#ff8a3d',80],['#ffbd61',52],['#fff1d2',16]]) {
+  for (const [color,width] of [['#0b0609',96],['#ff2a48',80],['#ff3352',52],['#f6eef1',16]]) {
     const light = c.createLinearGradient(0,0,0,H)
     light.addColorStop(0,color+'00')
     light.addColorStop(.5,color+'c0')
@@ -62,14 +62,14 @@ export async function picture({frame,result,name,rank}) {
   if (frame) c.drawImage(frame,0,0,W,H)
   else dusk(c)
   const shade = c.createLinearGradient(0,0,W,0)
-  shade.addColorStop(0,'#161328f2')
-  shade.addColorStop(.42,'#161328c0')
-  shade.addColorStop(.78,'#16132800')
+  shade.addColorStop(0,'#0c0508f2')
+  shade.addColorStop(.42,'#0c0508c0')
+  shade.addColorStop(.78,'#0c050800')
   c.fillStyle = shade
   c.fillRect(0,0,W,H)
   const floor = c.createLinearGradient(0,H-170,0,H)
-  floor.addColorStop(0,'#16132800')
-  floor.addColorStop(1,'#161328d9')
+  floor.addColorStop(0,'#0c050800')
+  floor.addColorStop(1,'#0c0508d9')
   c.fillStyle = floor
   c.fillRect(0,H-170,W,170)
   c.textBaseline = 'alphabetic'
@@ -80,24 +80,24 @@ export async function picture({frame,result,name,rank}) {
     return c.measureText(value).width
   }
   // The course and the time are the picture's words; the game names nothing.
-  text(title.toUpperCase(),59,117,86,'#ef6161')
-  text(title.toUpperCase(),54,112,86,'#ffedcf')
+  text(title.toUpperCase(),59,117,86,'#ff3352')
+  text(title.toUpperCase(),54,112,86,'#f4edf0')
   if (result.record) {
     const w = (c.font = 'italic 800 34px '+face, c.measureText('NEW BEST').width)
-    slab(c,[[58,190],[94+w,184],[90+w,234],[54,238]],'#5fe3cb')
-    text('NEW BEST',72,225,34,'#201b34')
+    slab(c,[[58,190],[94+w,184],[90+w,234],[54,238]],'#5ee0ff')
+    text('NEW BEST',72,225,34,'#0b0609')
   }
   const clock = time(result.time)
-  text(clock,62,438,196,'#ef6161')
-  text(clock,54,430,196,'#ffedcf')
+  text(clock,62,438,196,'#ff3352')
+  text(clock,54,430,196,'#f4edf0')
   // A typed name is drawn as text. Nothing a player enters is ever markup.
   const line = [name,rank].filter(Boolean).join('  ·  ').toUpperCase()
-  if (line) text(line,58,496,40,'#ffedcf')
+  if (line) text(line,58,496,40,'#f4edf0')
   c.font = 'italic 800 40px '+face
   const w = c.measureText(site).width
-  slab(c,[[40,538],[98+w,532],[94+w,598],[44,602]],'#ffedcf')
-  text(site,66,584,40,'#201b34')
-  text(home.title+'. Beat the clock.',124+w,582,30,'#ffedcf','500','Barlow,sans-serif')
+  slab(c,[[40,538],[98+w,532],[94+w,598],[44,602]],'#f4edf0')
+  text(site,66,584,40,'#0b0609')
+  text(home.title+'. Beat the clock.',124+w,582,30,'#f4edf0','500','Barlow,sans-serif')
   return canvas
 }
 

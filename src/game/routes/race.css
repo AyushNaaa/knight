@@ -11,7 +11,7 @@
 .ink-controls .race section:not([hidden]) {display:flex;flex-direction:column;gap:10px;min-height:0;flex:1 1 auto}
 .ink-controls .race section>* {flex:none}
 .ink-controls .race .credit {flex:none}
-.ink-controls .race .unsent {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:#5a3340}
+.ink-controls .race .unsent {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:#4a1220}
 .ink-controls .race .unsent[hidden] {display:none}
 .ink-controls .race .offer {min-height:40px;padding:0 12px;color:var(--sheet);background:var(--ink);
   font:italic 800 18px/1 'Barlow Condensed',sans-serif;text-transform:uppercase}
@@ -26,7 +26,7 @@
 .ink-controls .race .clock time {
   font:italic 800 66px/.86 'Barlow Condensed',sans-serif;
   letter-spacing:-.01em;
-  text-shadow:-2px 1.5px #ff9f74;
+  text-shadow:-2px 1.5px #ff4d6d;
 }
 /* One line, the same height whether the rank is in or on its way. */
 .ink-controls .race .standing {display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:34px;margin:0}
@@ -39,10 +39,10 @@
   padding:6px 12px 7px;
   clip-path:polygon(0 8%,100% 0,98.6% 90%,1% 100%);
 }
-.ink-controls .race .place.wait,.ink-controls .race .versus {color:#73444b}
+.ink-controls .race .place.wait,.ink-controls .race .versus {color:#6a1a2a}
 .ink-controls .race .versus.ahead {
   color:var(--ink);
-  background:#5fe3cb;
+  background:#5ee0ff;
   padding:4px 9px 5px;
   clip-path:polygon(0 9%,100% 0,97% 88%,3% 100%);
 }
@@ -53,7 +53,7 @@
 .ink-controls .race .slice .date {display:none}
 
 /* The name, and Change to edit it in place. */
-.ink-controls .race :is(.who,.rename) {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;color:#5a3340}
+.ink-controls .race :is(.who,.rename) {display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;color:#4a1220}
 .ink-controls .race .who:not([hidden]) {min-height:48px}
 .ink-controls .race .who b {color:var(--ink);font-weight:500}
 .ink-controls .race .who.busy {opacity:.6;pointer-events:none}
@@ -66,7 +66,7 @@
   font:italic 800 24px/1 'Barlow Condensed',sans-serif;
   letter-spacing:.04em;
   color:var(--ink);
-  background:#fff8e6;
+  background:#faf4f6;
   border:2px solid var(--ink);
   border-radius:0;
   outline:none;
@@ -96,9 +96,9 @@
   font-weight:500;
 }
 .ink-controls .race .who .change {min-height:44px;padding:0 4px}
-.ink-controls .race .say {min-height:0;font:500 14px/1.25 Barlow,sans-serif;color:#5a3340}
+.ink-controls .race .say {min-height:0;font:500 14px/1.25 Barlow,sans-serif;color:#4a1220}
 .ink-controls .race .say:empty {display:none}
-.ink-controls .race .say.bad {color:#b3262d}
+.ink-controls .race .say.bad {color:#d0102c}
 
 /* Get Updates, under the buttons. The label takes the card's own face. */
 .ink-controls .race .news {margin-top:2px}
@@ -121,8 +121,8 @@
 .ink-controls .race footer button {min-height:50px}
 .ink-controls .race footer .again {color:var(--sheet);background:var(--ink)}
 .ink-controls .race footer .again svg {color:var(--sun)}
-.ink-controls .race footer button:is(:hover,:active) {background:#db845b55}
-.ink-controls .race footer .again:is(:hover,:active) {background:#473150}
+.ink-controls .race footer button:is(:hover,:active) {background:#ff335255}
+.ink-controls .race footer .again:is(:hover,:active) {background:#3a0f1a}
 
 /* Rows: rank, name, time and date. */
 .ink-controls .race ol {list-style:none;margin:0;padding:0}
@@ -132,16 +132,16 @@
   align-items:baseline;
   gap:8px;
   padding:5px 6px;
-  border-top:1px solid #54304c41;
+  border-top:1px solid #4a102041;
 }
-.ink-controls .race li .rank {font:italic 800 18px/1 'Barlow Condensed',sans-serif;color:#73444b}
+.ink-controls .race li .rank {font:italic 800 18px/1 'Barlow Condensed',sans-serif;color:#6a1a2a}
 .ink-controls .race li .name {overflow:hidden;text-overflow:ellipsis;white-space:pre;font-weight:500}
 .ink-controls .race li .time {font:italic 800 19px/1 'Barlow Condensed',sans-serif}
-.ink-controls .race li .date {font-size:12px;color:#73444b;text-align:right;white-space:nowrap}
+.ink-controls .race li .date {font-size:12px;color:#6a1a2a;text-align:right;white-space:nowrap}
 .ink-controls .race li.own {background:var(--ink);color:var(--sheet);border-color:transparent}
 .ink-controls .race li.own :is(.rank,.date) {color:var(--sun)}
-.ink-controls .race li.own.would {background:#ffbf78;color:var(--ink)}
-.ink-controls .race li.own.would :is(.rank,.date) {color:#73444b}
+.ink-controls .race li.own.would {background:#ff4d63;color:var(--ink)}
+.ink-controls .race li.own.would :is(.rank,.date) {color:#6a1a2a}
 /* Leaderboard. The list scrolls; the header, tabs and own row stay put. */
 .ink-controls .race .tabs {display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ink-controls .race .tabs [aria-selected="true"] {color:var(--sheet);background:var(--ink)}
@@ -156,10 +156,10 @@
 }
 .ink-controls .race .list:focus-visible,.ink-controls.controller .race .list:focus {outline:2px solid var(--pop);outline-offset:2px}
 .ink-controls .race .list li:first-child {border-top:0}
-.ink-controls .race .state {padding:18px 6px;text-align:center;color:#73444b}
+.ink-controls .race .state {padding:18px 6px;text-align:center;color:#6a1a2a}
 .ink-controls .race .state:empty {display:none}
 .ink-controls .race .mine {display:grid;gap:3px}
-.ink-controls .race .mine .label {font:italic 800 15px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;color:#73444b}
+.ink-controls .race .mine .label {font:italic 800 15px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;color:#6a1a2a}
 .ink-controls .race .rename input {flex:1;height:44px;font-size:22px}
 .ink-controls .race .rename .keep {height:44px;font-size:19px}
 

@@ -521,6 +521,26 @@ export function acrobat({rig,root,uniforms}) {
     const line=top.spin(beat,bank,trick==='barrel' ? 1 : 0)
     ;({aimX,aimY,furrow,drag,jolt}=line)
   }
+  // Wings out: prone along the flight line, arms spread to stretch the
+  // membranes, legs long and together, the head up to read the line ahead.
+  let soaring=0, soarTime=0
+  function soar(beat,v) {
+    const climb=T.MathUtils.clamp(v.y/24,-1,1)
+    const sway=sin(1.9*soarTime+beat.variation), shiver=sin(11.3*soarTime)
+    const speed=smooth(20,90,v.length())
+    const frame=Q().multiply(roll(-bank*30))
+    const hip=frame.clone().multiply(pitch(78-20*climb+2.5*sway))
+    const chest=frame.clone().multiply(pitch(83-17*climb+1.5*sway))
+    const head=frame.clone().multiply(pitch(40-12*climb-6*speed))
+    pelvis.set(.02*sway,1.0,-.18)
+    spine(hip,chest,head)
+    leg(1,hip,-5+2.5*sway,4,4,9+5*speed,48,0)
+    leg(-1,hip,-5-2.5*sway,4,4,13+3*speed,46,0)
+    const spread=80-12*speed+1.5*shiver*speed
+    arm(1,12-6*climb-10*speed,spread+bank*8,0,12,.06,6,0)
+    arm(-1,12-6*climb-10*speed,spread-bank*8,0,12,.06,6,0)
+    ;({aimX,aimY,furrow,drag,jolt}={aimX:.1*bank,aimY:-.25,furrow:-.45,drag:-.3*bank,jolt:.25+.4*speed})
+  }
   let freefall=0
   function highDive(beat) {
     const line=descentPose.draw(beat)
@@ -1415,6 +1435,8 @@ export function acrobat({rig,root,uniforms}) {
       recover=min(recover,elapsed+.91*eta+.4*dt)
     }
     freefall=descentPose.step(t,dt,reset,action,v,bank)
+    if(!action.glide && mode!=='air' && mode!=='jump') soaring=0
+    root.userData.soaring=soaring
     if(mode==='swim') {
       const expression=swim(t,dt,reset||change,v,bank,action)
       ;({aimX,aimY,furrow,drag,jolt}=expression)
@@ -1445,6 +1467,9 @@ export function acrobat({rig,root,uniforms}) {
         const held=rig.rebound
         overlay(held*(1-smooth(.15,.34,beat.age)),(b,w)=>spring(b,w,held),beat,v)
       }
+      soarTime=t
+      soaring=reset ? +!!action.glide : mix(soaring,action.glide?1:0,1-Math.exp(-dt*(action.glide?7:6)))
+      if(soaring>.002) overlay(soaring,soar,beat,v)
     }
     look.set(aimX,aimY,look.z,furrow)
     const pace=v.length()

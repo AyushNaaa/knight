@@ -1,6 +1,6 @@
 html,body{
-  background:#18152f;
-  color:#ffedcf;
+  background:#0c0508;
+  color:#f4edf0;
   margin:0;
   width:100%;
   height:100%;
@@ -28,15 +28,17 @@ input,textarea,[contenteditable]:not([contenteditable="false"]){
 #dawn{
   position:fixed;inset:0;z-index:6;
   display:grid;place-content:center;justify-items:center;
-  background:#18152f;
+  background:#0c0508;
   font:500 16px/1.45 Barlow,sans-serif;
   transition:opacity .56s,visibility .56s;
 }
 #dawn[hidden]{display:none}
 #dawn.ready{visibility:hidden;opacity:0;pointer-events:none}
 #dawn-progress{display:block;width:clamp(190px,24vw,325px)}
+#dawn-title{margin-top:.9em;font:italic 800 clamp(26px,3.4vw,44px)/1 'Barlow Condensed',sans-serif;letter-spacing:.32em;color:#f4edf0;text-indent:.32em;text-align:center}
+#dawn-title span{display:block;margin-top:.45em;font-size:.36em;letter-spacing:.6em;color:#ff3352}
 #dawn-progress .progress{transform-origin:23px 82px;transform:scaleX(var(--fraction,.01));transition:transform .26s ease-out}
 #dawn-progress .sun{animation:sunrise 4.2s ease-out backwards}
 @keyframes sunrise {from{transform:translateY(38px)}}
-#dawn button{font:inherit;border:none;background:#ffce94;color:#18152f;cursor:pointer;padding:.34em 1em;margin:.8em}
+#dawn button{font:inherit;border:none;background:#ff3352;color:#0c0508;cursor:pointer;padding:.34em 1em;margin:.8em}
 @media(prefers-reduced-motion:reduce){#dawn-progress .sun{animation:none}}

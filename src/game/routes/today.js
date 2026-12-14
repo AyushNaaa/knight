@@ -30,8 +30,8 @@ const style = `
   max-width:calc(100% - 24px);
   padding:4px 11px 5px;
   white-space:nowrap;
-  color:#ffedcf;
-  background:#161328df;
+  color:#f4edf0;
+  background:#0c0508df;
   clip-path:polygon(0 8%,100% 0,98% 92%,2% 100%);
   font:500 14px/1.1 Barlow,sans-serif;
   pointer-events:none;
@@ -43,7 +43,7 @@ const style = `
 .ink-today {transition:opacity .6s ease}
 .ink-today.gone {opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s}
 @media(prefers-reduced-motion:reduce){.ink-today,.ink-today.gone {transition:none}}
-.ink-today .label {font:italic 800 14px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;color:#ffbd75;letter-spacing:.03em}
+.ink-today .label {font:italic 800 14px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;color:#ff3352;letter-spacing:.03em}
 .ink-today b {font:italic 800 17px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}
 .ink-today .name {overflow:hidden;text-overflow:ellipsis;white-space:pre;min-width:0}
 /* Under the first-visit line when it shows, in its place when it does not. */

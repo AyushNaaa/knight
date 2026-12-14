@@ -5,6 +5,7 @@ import { droplets } from './wet.js'
 import { wallContacts } from './climb.js'
 import { cadence, poseHold } from './cadence.js'
 import { director } from './phases.js'
+import { gear } from './gear.js'
 
 const u = value => ({value})
 
@@ -76,6 +77,7 @@ export function makePlayer(asset, shared = {}) {
   const table = {bones,bind}
   const animate = movement({table,root,uniforms,feet,eyes})
   const hold = poseHold(bones)
+  const kit = gear({root, bones, bind, uniforms})
   const direct = director()
   const wrists = [new T.Vector3(), new T.Vector3()]
   const where = new T.Vector3()
@@ -101,6 +103,7 @@ export function makePlayer(asset, shared = {}) {
         wrists[i].addScaledVector(where.copy(point).applyMatrix4(bone.matrixWorld),weight)
       }
     }
+    kit.update(t,dt,action,action?.velocity)
     feet.stroke=0
     if(action?.mode==='swim' || spray?.active || (reset && spray)) {
       spray ??= droplets(root,bones,feet,uniforms)

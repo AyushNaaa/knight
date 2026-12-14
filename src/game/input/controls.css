@@ -9,10 +9,10 @@
 }
 .play-surface.looking {cursor:grabbing}
 .ink-controls {
-  --ink:#201b34;
-  --sheet:#ffedcf;
-  --sun:#ffbd75;
-  --pop:#ef6161;
+  --ink:#0b0609;
+  --sheet:#f4edf0;
+  --sun:#ff3352;
+  --pop:#ff3352;
   --left:env(safe-area-inset-left,0px);
   --right:env(safe-area-inset-right,0px);
   --top:env(safe-area-inset-top,0px);
@@ -70,8 +70,8 @@
   left:50%;
   transform:translateX(-50%);
   padding:9px 22px 10px;
-  background:#161328df;
-  color:#fff3d8;
+  background:#0c0508df;
+  color:#f8f2f4;
   white-space:nowrap;
   clip-path:polygon(.5% 5%,99.9% 0,99.2% 92%,97% 93%,98% 95%,0 100%,1% 34%);
   font-size:14px;
@@ -120,7 +120,7 @@
   position:absolute;
   touch-action:none;
   opacity:.66;
-  color:#fff2d9;
+  color:#f8f2f4;
   transition:opacity .13s;
 }
 .ink-controls .rim {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
@@ -164,6 +164,9 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.race-chip) {top:calc(var(-
 .ink-controls [data-hold="jump"],.ink-controls [data-hold="dive"] {width:56px;height:56px}
 .ink-controls [data-hold="jump"] {right:var(--bx);bottom:calc(var(--by) + 106px)}
 .ink-controls [data-hold="dive"] {right:calc(var(--bx) + 107px);bottom:var(--by)}
+.ink-controls [data-hold="glide"],.ink-controls [data-hold="jet"] {width:52px;height:52px}
+.ink-controls [data-hold="glide"] {right:calc(var(--bx) + 70px);bottom:calc(var(--by) + 172px)}
+.ink-controls [data-hold="jet"] {right:calc(var(--bx) + 2px);bottom:calc(var(--by) + 178px)}
 .ink-controls .stick {
   display:grid;
   place-items:center;
@@ -212,15 +215,15 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.race-chip) {top:calc(var(-
 .ink-controls article {
   position:relative;
   padding:24px 24px 20px;
-  background:radial-gradient(ellipse at 12% 18%,#fff5d9 7%,transparent 63%), var(--sheet);
-  box-shadow:-2px 2px #1d1a36,2px 2px #1d1a36,4px 6px var(--pop);
+  background:radial-gradient(ellipse at 12% 18%,#f8f2f4 7%,transparent 63%), var(--sheet);
+  box-shadow:-2px 2px #140609,2px 2px #140609,4px 6px var(--pop);
   transform:rotate(-.55deg);
 }
 .ink-controls article::before {
   content:'';
   position:absolute;
   inset:0;
-  background:radial-gradient(#b43d3755 .85px,transparent 1px) 0 0 / 4px 4px;
+  background:radial-gradient(#c0102a55 .85px,transparent 1px) 0 0 / 4px 4px;
   mask-image:linear-gradient(218deg,#0005 0%,transparent 23%,transparent 73%,#000b 100%);
   pointer-events:none;
 }
@@ -245,7 +248,7 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.race-chip) {top:calc(var(-
   letter-spacing:-.025em;
   text-transform:uppercase;
   margin:0;
-  text-shadow:-1.8px 1px #ff9f74;
+  text-shadow:-1.8px 1px #ff4d6d;
 }
 .ink-controls header button {
   height:42px;
@@ -254,28 +257,28 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.race-chip) {top:calc(var(-
   background:var(--ink);
   transform:rotate(1.1deg);
 }
-.ink-controls header button:is(:hover,:active) {background:#473150}
+.ink-controls header button:is(:hover,:active) {background:#3a0f1a}
 .ink-controls header button svg {width:16px;color:var(--sun)}
 .ink-controls dl {margin:10px 2px 0;display:grid;grid-template-columns:auto 1fr;align-items:center}
-.ink-controls dt {padding:5px 0;color:#73444b}
+.ink-controls dt {padding:5px 0;color:#6a1a2a}
 .ink-controls dd {margin:0;display:flex;gap:6px;justify-content:flex-end;align-items:center;text-align:right}
 .ink-controls p {
   margin:10px 0 13px;
   text-align:center;
   padding:6px 5px 7px;
   font:italic 800 18px/1.1 'Barlow Condensed',sans-serif;
-  background:#ffbf78;
+  background:#ff4d63;
   clip-path:polygon(1% 6%,100% 0,99% 70%,98% 74%,99% 93%,0 100%,.7% 54%,0 68%);
 }
 .ink-controls .options {display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
 .ink-controls .options button {
   justify-content:flex-start;
   min-height:43px;
-  border-top:1px solid #54304c41;
+  border-top:1px solid #4a102041;
   padding:1px 3px;
   position:relative;
 }
-.ink-controls .options button:is(:hover,:active) {background:#db845b33}
+.ink-controls .options button:is(:hover,:active) {background:#ff335233}
 .ink-controls .options button:focus {z-index:1}
 .ink-controls .options kbd {margin-left:auto}
 .ink-controls .options button.wide {
@@ -285,10 +288,10 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.race-chip) {top:calc(var(-
   padding-inline:12px;
   justify-content:center;
 }
-.ink-controls .options button.wide:is(:hover,:active) {background:#473150}
+.ink-controls .options button.wide:is(:hover,:active) {background:#3a0f1a}
 .ink-controls .options button.wide svg {color:var(--sun)}
 .ink-controls .credit {grid-column:1/-1;display:block;text-align:center;margin:12px 0 -6px;font-size:13px;line-height:1}
-.ink-controls .credit a {display:inline-block;padding:4px 8px;color:#73444b;text-decoration:none}
+.ink-controls .credit a {display:inline-block;padding:4px 8px;color:#6a1a2a;text-decoration:none}
 .ink-controls .credit a:is(:hover,:focus-visible) {color:var(--ink);text-decoration:underline}
 /* The sign-up row, under the options, and the same field on the results card. */
 .ink-controls .news {grid-column:1/-1;position:relative;margin-top:12px;padding-top:13px}
@@ -307,7 +310,7 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.race-chip) {top:calc(var(-
   font:italic 800 25px/.95 'Barlow Condensed',sans-serif;
   letter-spacing:-.01em;
   color:var(--ink);
-  text-shadow:-1.4px 1px #ff9f74;
+  text-shadow:-1.4px 1px #ff4d6d;
 }
 .ink-controls .signup .join {display:flex;gap:8px}
 .ink-controls form.signup input {
@@ -319,7 +322,7 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.race-chip) {top:calc(var(-
   font:500 16px/1 Barlow,sans-serif;
   letter-spacing:0;
   color:var(--ink);
-  background:#fff8e6;
+  background:#faf4f6;
   border:2px solid var(--ink);
   border-radius:0;
   outline:none;
@@ -328,7 +331,7 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.race-chip) {top:calc(var(-
   pointer-events:auto;
 }
 .ink-controls form.signup input:focus {box-shadow:3px 3px var(--pop)}
-.ink-controls form.signup input::placeholder {color:#73444b;opacity:.7}
+.ink-controls form.signup input::placeholder {color:#6a1a2a;opacity:.7}
 /* A field people never see or reach. */
 .ink-controls form.signup .hp {
   position:absolute;
@@ -351,12 +354,12 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.race-chip) {top:calc(var(-
   font:italic 800 20px/1 'Barlow Condensed',sans-serif;
   text-transform:uppercase;
 }
-.ink-controls form.signup button:is(:hover,:active) {background:#473150}
+.ink-controls form.signup button:is(:hover,:active) {background:#3a0f1a}
 .ink-controls form.signup button:disabled {opacity:.6;cursor:default}
-.ink-controls .signup small {font-size:12px;line-height:1.2;color:#73444b}
-.ink-controls .signup .said {font-size:14px;line-height:1.25;color:#5a3340}
+.ink-controls .signup small {font-size:12px;line-height:1.2;color:#6a1a2a}
+.ink-controls .signup .said {font-size:14px;line-height:1.25;color:#4a1220}
 .ink-controls .signup .said:empty {display:none}
-.ink-controls .signup .said.bad {color:#b3262d}
+.ink-controls .signup .said.bad {color:#d0102c}
 .ink-controls .signup .said.good {color:var(--ink)}
 /* Once on the list: the same room as the field and the small line, so nothing below moves. */
 .ink-controls .signup .done {

@@ -7,7 +7,9 @@ const shortcuts = {
   KeyR:'reset', KeyV:'reset', KeyF:'face', KeyT:'face', KeyH:'hide'
 }
 const actions = {
-  KeyE:'grip', Space:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive'
+  KeyE:'grip', Space:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive',
+  // The suit's own gear, on keys swing leaves free: wings and jets.
+  KeyX:'glide', KeyZ:'jet'
 }
 const directions = new Set([
   'KeyW','KeyA','KeyS','KeyD','KeyC','ShiftLeft','ShiftRight',
@@ -49,9 +51,9 @@ export function controls(canvas, config) {
   state.sound = !!config.sound?.effects
   state.music = !!config.sound?.music
   const keys = new Set()
-  const jump = button(), grip = button(), dive = button()
+  const jump = button(), grip = button(), dive = button(), glide = button(), jet = button()
   let gripWins = false
-  const held = {jump, grip, dive}
+  const held = {jump, grip, dive, glide, jet}
   const ui = overlay(on, state, invoke)
   const pointer = pointers(on, canvas, state, held, ui, invoke)
   const pad = gamepad(on, state, held, ui, invoke)
@@ -108,6 +110,8 @@ export function controls(canvas, config) {
     grip.reset()
     jump.reset()
     dive.reset()
+    glide.reset()
+    jet.reset()
     gripWins = false
     pointer.reset()
     pad.reset()
@@ -138,8 +142,8 @@ export function controls(canvas, config) {
     const x = steering ? right - left : pointer.x + pad.x
     const y = steering ? forward - back : pointer.y + pad.y
     const length = Math.max(1, Math.hypot(x,y))
-    const jumped = jump.value, gripped = grip.value, diving = dive.value
-    const swing = grip.tick(), plunge = dive.tick()
+    const jumped = jump.value, gripped = grip.value, diving = dive.value, jetted = jet.value
+    const swing = grip.tick(), plunge = dive.tick(), gliding = glide.tick(), jetting = jet.tick()
     // Overlap is normal when exchanging Q for E at the bottom of a
     // dive. Honour the new press before the previous finger lifts.
     if (swing && !gripped) gripWins = true
@@ -151,6 +155,7 @@ export function controls(canvas, config) {
       jump:jump.tick(), jumpDown:jump.value && !jumped,
       grip:swing, gripDown:swing && !gripped, gripUp:!swing && gripped,
       dive:plunge && !(swing && gripWins),
+      glide:gliding, jetDown:jetting && !jetted,
       // The swing button thrown sideways: -1 left, 1 right.
       whip:pointer.whip,
       // A thumb on the swing button aims the swing with the view.

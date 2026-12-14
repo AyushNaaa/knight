@@ -112,17 +112,17 @@ function bootstrap(html,version){
 #poster{position:fixed;inset:0;z-index:20;display:grid;place-items:center;width:100%;border:0;padding:0;cursor:pointer;
   background:${site.color} url(./share.jpg?v=${version}) center/cover no-repeat}
 #poster span{display:flex;align-items:center;gap:.5em;padding:.55em 1.2em .55em 1em;border-radius:2em;
-  background:#ffce94;color:${site.color};font:700 clamp(16px,3.4vmin,24px)/1 system-ui,sans-serif;
-  box-shadow:0 .2em 1.4em #18152f88}
+  background:#ff3352;color:${site.color};font:700 clamp(16px,3.4vmin,24px)/1 system-ui,sans-serif;
+  box-shadow:0 .2em 1.4em #0c050888}
 #poster span::before{content:"";border-style:solid;border-width:.5em 0 .5em .8em;border-color:transparent ${site.color}}
-#poster:hover span,#poster:focus-visible span{background:#ffe0a8}
+#poster:hover span,#poster:focus-visible span{background:#ff6680}
 #open-full{position:fixed;z-index:30;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);
-  display:flex;align-items:center;min-width:44px;height:44px;padding:0 6px;color:#ffedcf;text-decoration:none;
+  display:flex;align-items:center;min-width:44px;height:44px;padding:0 6px;color:#f4edf0;text-decoration:none;
   font:600 14px/1 system-ui,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #open-full>span{display:flex;align-items:center;gap:6px;padding:7px 11px 7px 9px;border-radius:2em;
-  background:#161328c4;box-shadow:0 1px 6px #18152f66}
-#open-full svg{width:16px;height:16px;flex:none;color:#ffbd75}
-#open-full:hover>span,#open-full:focus-visible>span{background:#161328f2}
+  background:#0c0508c4;box-shadow:0 1px 6px #0c050866}
+#open-full svg{width:16px;height:16px;flex:none;color:#ff3352}
+#open-full:hover>span,#open-full:focus-visible>span{background:#0c0508f2}
 @media (max-width:419px){
   #open-full{width:44px;padding:0;justify-content:center}
   #open-full>span{padding:7px;gap:0}
@@ -175,7 +175,7 @@ export default defineConfig(({command,mode})=>{
   // The capture build adds a deterministic ?proof clock for replays and tests.
   const capture=target==='capture'
   const signup=process.env.SIGNUP==='on'
-  if(!existsSync('out/pack.bin'))throw Error('Run npm run pack to prepare the scene.')
+  if(!existsSync('out/pack.bin')||!existsSync('out/props.glb'))throw Error('Run npm run pack to prepare the scene.')
   if(['rooftops','crossings'].some(name=>!existsSync('out/sound/'+name+'.mp3'))){
     throw Error('Run npm run sound to prepare the audio.')
   }
@@ -217,6 +217,7 @@ export default defineConfig(({command,mode})=>{
       name:'scene-blocks',
       async writeBundle({dir:out}){
         mkdirSync(out+'/scene',{recursive:true})
+        writeFileSync(out+'/props.glb',readFileSync('out/props.glb'))
         for(const {url,offset,length} of parts){
           writeFileSync(out+'/'+url,pack.subarray(offset,offset+length))
         }

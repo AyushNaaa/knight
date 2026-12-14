@@ -251,6 +251,17 @@ export function pointers(on, canvas, state, held, ui, invoke) {
     held[action].set('click',true)
     held[action].set('click',false)
   })
+  // With the mouse captured its buttons are free: hold the right one for
+  // the wings, click the left one for the jets.
+  on(document,'mousedown',e=>{
+    if (!captured() || state.paused) return
+    if (e.button === 2) held.glide?.set('mouse',true)
+    else if (e.button === 0) held.jet?.set('mouse',true)
+  })
+  on(window,'mouseup',e=>{
+    if (e.button === 2) held.glide?.set('mouse',false)
+    else if (e.button === 0) held.jet?.set('mouse',false)
+  })
   on(window,'pointermove',motion)
   on(window,'pointerup',up)
   on(window,'pointercancel',up)

@@ -3,12 +3,12 @@
 // are looking, as the stick steers. A checkpoint beyond the edge waits on
 // the rim, never hidden behind the player's marker. A 2D canvas, redrawn a
 // dozen times a second; nothing is allocated per redraw.
-const paper = '#ffedcf', ink = '#201b34', cool = '#47d8c7'
-const ground = '#2e2c3a', river = '#26548c', arrow = '#ff7a4a'
+const paper = '#f4edf0', ink = '#0b0609', cool = '#3fd6ff'
+const ground = '#2e2c3a', river = '#26548c', arrow = '#ff2a48'
 // The roofs, in bands of height above the street: low and dusky, the
 // towers warm, the tallest gold.
 const tiers = [30,80,150,250]
-const roofs = ['#5c5678','#8070a8','#b082be','#e896aa','#ffce78']
+const roofs = ['#5c5678','#8070a8','#b082be','#ff6f8f','#ff4d63']
 const reach = 420
 // Metres to a pixel of the plan of the city drawn under the map.
 const plan = 2

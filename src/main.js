@@ -6,6 +6,8 @@ import {city} from './world.js'
 import {play,beat} from './game/play.js'
 import {controls} from './game/controls.js'
 import {createSound} from './sound.js'
+import {suitSounds} from './sound/gear.js'
+import {neo,loadProps} from './world/neo.js'
 import {study} from './study.js'
 import {playStats} from './game/stats.js'
 import {perf} from './perf.js'
@@ -60,6 +62,7 @@ screen.querySelector('button').onclick=()=>location.reload()
 
 function realtime(ctx,game){
   const sound=createSound()
+  const suit=suitSounds(sound)
   // Sound and music are on by default. Browsers let them start on the first key or tap.
   for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,()=>{sound.start()},{capture:true})
   const stats=playStats()
@@ -174,6 +177,7 @@ function realtime(ctx,game){
       }
       game.step(input,ui.look(beat))
       ui.feel?.(game.motor.action)
+      if(sound.enabled)suit(game.motor.action)
       stats?.step(input,ui.device,game.motor.action,game.challengeOn,game.finished,beat,clock)
       pending-=beat
       n++
@@ -227,6 +231,7 @@ async function start(){
   // Keep the same texture objects when the decoded images arrive.
   const sky=new Texture(),art={east:new Texture(),flight:new Texture()}
   let downloaded=0,built=0,loadError
+  const propsLoading=loadProps('./props.glb').catch(error=>{console.warn('Props unavailable',error);return null})
   const loading=load(n=>{
     downloaded=.2*n
     progress(built+downloaded)
@@ -268,6 +273,8 @@ async function start(){
   progress(.87);await later()
   mark=perf.now()
   const game=play(ctx,asset)
+  const props=await propsLoading
+  if(props)neo(ctx,game,props)
   ctx.shapes.length=0
   if(!proof)game.summit()
   ctx.prime()
