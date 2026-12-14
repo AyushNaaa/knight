@@ -121,7 +121,7 @@ test('fixed modes pin the level and the pixel budget',()=>{
   assert(Math.abs((phone.nominal*phone.lowest)**2*390*844-430000)<2)
   const laptop=resolution(createQuality({tier:'high'}),1280,720,1)
   assert.equal(laptop.nominal,1)
-  assert(Math.abs(laptop.lowest**2*1280*720-480000)<2)
+  assert(Math.abs(laptop.lowest**2*1280*720-400000)<2)
   const desk=resolution(createQuality({tier:'high'}),1920,1080,1)
   assert.equal(desk.lowest,.54,'never below about half size on a large display')
   let seen=0

@@ -27,8 +27,8 @@ export const efforts=[1,.8,.62]
 
 // Pixels drawn per frame: the most a tier asks for, and the least that
 // still keeps the linework, street signs and the web legible. On a laptop
-// window that lets street level fall to about 72% scale and hold 60 fps.
-const budgets={high:{most:3110400,least:480000},low:{most:1100000,least:430000}}
+// window that lets street level fall to about 66% scale and hold 60 fps.
+const budgets={high:{most:3110400,least:400000},low:{most:1100000,least:430000}}
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 
