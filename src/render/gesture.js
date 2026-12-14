@@ -112,7 +112,9 @@ export function gesture(ctx,hdr,quad){
         if(i===0)slip.set(dx,dy,filmPos.x*.5+.5,filmPos.y*.5+.5)
         else echoes.set(dx,dy,1,0)
       }
-      echoes.w=smoothstep(u.focus.value,2.3,5.)*(.073*stride*stride+.808*weight)
+      // The printed afterimage of the figure is a comic accent: it goes
+      // with the bursts and speed strokes (look gain 'flourish').
+      echoes.w=smoothstep(u.focus.value,2.3,5.)*(.073*stride*stride+.808*weight)*(u.extra?.value.x??1)
     }
     if(n===bucket&&history)return
     exposure.uniforms.valid.value=history>0

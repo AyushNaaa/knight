@@ -11,13 +11,16 @@ const {smoothstep,clamp}=MathUtils
 //   rim     hot edge of a cast shadow, lit corners    glass  sky mirrored in dark panes
 //   rooms   varied lamp colours behind windows        layers stepped haze between skylines
 //   glow    screened halo of lamps and signs          flourish  bursts, speed lines, impact panels
+// Vanta is drawn as a lit city, not a printed page: no dot screens,
+// hatching, doubled plates or comic bursts at any level. look.set() can
+// still raise each one.
 // The tone groups and the layered air are off at every level: they lift
 // the shade into a pale violet and veil the far city, and the evening
 // loses its dark canyons and its contrast. look.set() can still raise them.
 export const levels=[
   {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0},
-  {screen:0,hatch:0,ink:.8,plates:.7,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1},
-  {screen:0,hatch:0,ink:.8,plates:.7,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1}
+  {screen:0,hatch:0,ink:.8,plates:.7,ghost:0,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:0},
+  {screen:0,hatch:0,ink:.8,plates:.7,ghost:0,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:0}
 ]
 // Distance between dots as a fraction of the picture height.
 const pitch=1/96

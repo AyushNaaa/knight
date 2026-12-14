@@ -4,7 +4,7 @@ import {PerspectiveCamera,Vector3,ShaderMaterial,CustomBlending,OneFactor,DstAlp
   SrcAlphaFactor,OneMinusSrcAlphaFactor} from 'three'
 import {look,levels} from '../src/render/look.js'
 
-function stage(low=false){
+function stage(low=false,accents=false){
   const ticks=[]
   const camera=new PerspectiveCamera(44,16/9,.1,7800)
   camera.position.set(0,2,10)
@@ -12,6 +12,8 @@ function stage(low=false){
   camera.updateMatrixWorld()
   const ctx={low,camera,u:{time:{value:0},paint:{value:1}},tick:fn=>ticks.push(fn)}
   const style=look(ctx)
+  // Vanta ships without the comic accents; raise them to test the mechanics.
+  if(accents)style.set('flourish',1)
   const frame=(t,dt=1/60)=>{
     ctx.u.time.value=t
     for(const fn of ticks)fn(t,dt,camera)
@@ -100,7 +102,7 @@ test('a shaft of light adds its colour and marks only the scenery behind it',()=
 })
 
 test('a flourish lands on the screen, ages and ends',()=>{
-  const {ctx,frame}=stage()
+  const {ctx,frame}=stage(false,true)
   frame(1)
   ctx.flourish('burst',new Vector3(0,2,0),1)
   frame(1)
@@ -119,7 +121,7 @@ test('a flourish lands on the screen, ages and ends',()=>{
 })
 
 test('a hard landing draws its frame, then holds it',()=>{
-  const {ctx,style,frame}=stage()
+  const {ctx,style,frame}=stage(false,true)
   frame(2)
   ctx.flourish('impact',new Vector3(0,0,0),1.2)
   frame(2+1/60)
@@ -139,7 +141,7 @@ test('a hard landing draws its frame, then holds it',()=>{
 })
 
 test('the hold lasts a fixed time, so a slow screen holds fewer frames',()=>{
-  const {ctx,style,frame}=stage()
+  const {ctx,style,frame}=stage(false,true)
   frame(2,1/30)
   ctx.flourish('impact',new Vector3(0,0,0),1.2)
   const held=[]
@@ -151,7 +153,7 @@ test('the hold lasts a fixed time, so a slow screen holds fewer frames',()=>{
 })
 
 test('a reset drops the hold and every accent in flight',()=>{
-  const {ctx,style,frame}=stage()
+  const {ctx,style,frame}=stage(false,true)
   frame(4)
   ctx.flourish('impact',null,1.2)
   ctx.flourish('burst',null,1)
@@ -165,7 +167,7 @@ test('a reset drops the hold and every accent in flight',()=>{
 
 test('racing pace draws fainter speed strokes than a dive and a slower swing none',()=>{
   const pace=(action,seconds=1)=>{
-    const {ctx,frame}=stage()
+    const {ctx,frame}=stage(false,true)
     ctx.actor={root:{position:new Vector3(0,80,0)}}
     ctx.action={impact:0,...action}
     for(let i=0;i<=seconds*60;i++)frame(1+i/60)
@@ -182,7 +184,7 @@ test('racing pace draws fainter speed strokes than a dive and a slower swing non
 
 test('a run at its peak draws the speed strokes at any pace, above pace alone and below a dive',()=>{
   const pace=(peak,action)=>{
-    const {ctx,frame}=stage()
+    const {ctx,frame}=stage(false,true)
     ctx.actor={root:{position:new Vector3(0,80,0)},pace:{peak}}
     ctx.action={impact:0,...action}
     for(let i=0;i<=60;i++)frame(1+i/60)
@@ -200,7 +202,7 @@ test('a run at its peak draws the speed strokes at any pace, above pace alone an
 })
 
 test('the player sets off the accents unless the game takes them over',()=>{
-  const {ctx,style,frame}=stage()
+  const {ctx,style,frame}=stage(false,true)
   const velocity=new Vector3(0,-50,0)
   ctx.actor={root:{position:new Vector3(0,2,0)}}
   ctx.action={mode:'air',velocity,dive:true,impact:0}
@@ -236,4 +238,12 @@ test('the print is shed as the picture shrinks and returns as it grows back',()=
   low.fit(.66)
   low.quality(2)
   assert.equal(low.level,0,'a chosen level waits for the picture to grow back')
+})
+
+test('Vanta draws no comic accents unless asked',()=>{
+  const {ctx,style,frame}=stage()
+  style.flourish('burst',new Vector3(0,2,0),1)
+  frame(0)
+  assert.equal(ctx.u.burst.value.w,0)
+  assert.equal(ctx.u.press.value.z,0,'no doubled plates')
 })
