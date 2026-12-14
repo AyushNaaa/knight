@@ -1,6 +1,7 @@
 MIT License
 
-Copyright (c) 2026 AyushNaaa
+Copyright (c) 2026 Thompson Labs LLC (swing)
+Copyright (c) 2026 AyushNaaa (VANTA changes and additions)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,7 +21,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Portions of this software (src/game/motor.js, src/game/camera.js,
-src/game/clearance.js and src/game/motion/) are adapted from "swing"
-(https://github.com/earthtojake/swing), Copyright (c) 2026 Thompson Labs LLC,
-used under the MIT License; see THIRD_PARTY_LICENSE.swing.txt.
+This project is a fork of "swing" (https://github.com/earthtojake/swing),
+Copyright (c) 2026 Thompson Labs LLC, used under the MIT License; see
+THIRD_PARTY_LICENSE.swing.txt. The city, renderer, movement and most of the
+game code are swing's. The hero (scripts/hero.py, art/hero.glb), props
+(scripts/props.py, art/props.glb), suit and gear shaders, glide and jets,
+neo-city life (src/world/neo.js) and the night grade are VANTA's.
