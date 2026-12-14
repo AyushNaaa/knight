@@ -51,10 +51,21 @@ The aesthetic is an homage only: no DC names, logos or characters.
 - [x] Camera shake, lens kick, slow motion on perfect releases and swoops; intro swoop
 - [x] Deploy: repo AyushNaaa/vanta, GitHub Actions to Pages
 
-## Next
-- [ ] Touch controls for phones
-- [ ] Steam plumes and street-level life
-- [ ] More hero detail (cowl shape, hands)
+- [x] Touch controls (stick, look drag, hold buttons); logic checked with synthetic touches
+- [x] Lamp light cones and steam plumes
+- [x] Settings: look speed, invert, graphics preset, music
+
+## Next (ideas)
+- [ ] Hero: sculpted cowl and hands, cloth-like wing folding
+- [ ] Ridable hover traffic through `ctx.movers` (the motor already supports cars)
+- [ ] Screen-space reflections on wet streets
+
+## Review
+The live site works end to end at https://ayushnaaa.github.io/vanta/ (nine GitHub Actions
+deploys, all green). The ported motor carries the swing feel; glide and jets extend it.
+Timed releases are rewarded visibly (white-hot line, callouts, slow motion, chain).
+A 38-second fuzz run of random inputs produced no NaNs, nothing out of bounds and no
+console errors.
 
 ## Verification log
 - Scripted pilots in the browser: run off the roof, glide, swing, release, boost and
@@ -62,6 +73,9 @@ The aesthetic is an homage only: no DC names, logos or characters.
   every release at 1.0, maxes flow, reaches x2 chain and gains height at about 73 m/s.
 - Intel Iris Xe at 1504x868 with 4x MSAA: about 60 fps (p50 17 ms, p95 19 ms while
   swinging).
+- Fuzz: 38 s of random inputs crossed every mode (air, swing, wall, jump, land, ground),
+  reached 91 m/s, with no NaN, nothing out of bounds and no console errors.
+- Live site: glide off the start tower confirmed on GitHub Pages.
 - Fixed: a resize crash (bloom targets disposed through their wrapper), a grey figure
   caused by bloom veiling glare, emblems hidden inside the torso, a spawn facing a wall,
   and race gates doubling back.
