@@ -185,8 +185,8 @@ void main(){
       vec3 L=delta*inversesqrt(d2+.001);
       vec3 glow=flare[i].rgb*flare[i].w*range*range;
       float wrap=sat(dot(N,L)*.7+.3);
-      float gloss=ss(.9,.97,sat(dot(N,normalize(V+L+.001))));
-      c+=glow*(dye*wrap*2.+gloss*.25+rim*wrap*.35);
+      float gloss=ss(.955,.985,sat(dot(N,normalize(V+L+.001))));
+      c+=glow*(dye*wrap*2.+gloss*.1+rim*wrap*.22);
     }
   }
   #endif
