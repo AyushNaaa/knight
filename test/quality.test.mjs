@@ -7,7 +7,7 @@ import {createQuality,createGovernor,resolution,levels,efforts} from '../src/qua
 // Cheaper levels cut part of each. rate caps the display (30 in low power).
 // share is the part of the main-thread work that shorter detail and crowd
 // distances remove.
-function device({cpu=3,fixed=3,fill=8,rate=60,noise=.02,tier='high',mode='auto',lowest=.6,share=0,busy=false}){
+function device({cpu=3,fixed=3,fill=8,rate=60,noise=.02,tier='high',mode='auto',lowest=.6,share=0,busy=false,msaa=0}){
   const quality=createQuality({tier,mode})
   let clock=0,seed=7
   const governor=createGovernor(quality,{now:()=>clock*1000})
@@ -21,7 +21,7 @@ function device({cpu=3,fixed=3,fill=8,rate=60,noise=.02,tier='high',mode='auto',
     while(clock<end){
       const relief=1-.12*quality.level
       const main=cpu*(1-share+share*efforts[quality.effort])*(busy?load:1)
-      const work=main*(quality.level>1?.85:1)+load*(fixed*relief+fill*relief*quality.scale**2)
+      const work=main*(quality.level>1?.85:1)+load*(fixed*relief+fill*relief*quality.scale**2+msaa*levels[quality.level].samples/4)
       const dt=Math.max(1000/rate,work)*(1+noise*(random()-.5))/1000
       clock+=dt
       if(governor.frame(dt,main))resizes++
@@ -159,4 +159,15 @@ test('a held effort stays put for measurements',()=>{
   assert.equal(q.effort,2)
   assert.equal(q.setEffort(0),false)
   assert.equal(q.detail,levels[q.level].detail*efforts[2])
+})
+
+test('a frame bound by multisampling sheds a level, not its resolution',()=>{
+  // Street level on an integrated GPU: fewer pixels barely help, while the
+  // multisampled scene buffer costs most of a frame.
+  const d=device({cpu:3,fixed:7,fill:2,msaa:10})
+  d.run(60)
+  const fps=d.mean(d.tail(10),'fps')
+  assert(fps>50,'settled at '+fps.toFixed(1)+' fps')
+  assert(d.quality.level>0,'level '+d.quality.level)
+  assert(d.quality.scale>.9,'scale '+d.quality.scale)
 })

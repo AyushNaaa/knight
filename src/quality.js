@@ -155,6 +155,15 @@ export function createGovernor(quality,{goal=50,now=()=>performance.now()}={}){
       futile=fps<trial.fps*1.04?futile+1:0
       if(!futile)origin=null
       trial=null
+      if(futile>=2&&origin.level<quality.range[1]&&!origin.lighter){
+        // Fewer pixels bought nothing, but the frame may be bound by the
+        // multisampled scene buffer or soft shadows: try the next lighter
+        // level at the original size before accepting the rate.
+        futile=0
+        origin={...origin,lighter:true}
+        trial={fps}
+        return place(origin.level+1,origin.scale,origin.effort)
+      }
       if(futile>=2){
         peak=Math.max(fps,24)
         futile=0

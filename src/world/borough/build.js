@@ -95,8 +95,11 @@ export function build(ctx,program) {
     if (p.district!=='parks') program.yards?.(p)
     p.obstacles=null
     p.envelope=new Box3()
-    structures(p,layers.walls,layers.decks,wall,program.coarse)
-    architecture(p,layers,materials,program.coarse)
+    // With the port island appended the district has hundreds more blocks:
+    // cull each block whole, so the per-frame visibility pass stays short.
+    const coarse=program.coarse??!!ctx.archipelago
+    structures(p,layers.walls,layers.decks,wall,coarse)
+    architecture(p,layers,materials,coarse)
     blocks.push(p)
   }
   const view=sight(blocks)

@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {shadowCode} from '../render/shadows.js'
 
 // The suit, lenses and fins share a skin. Material IDs are written by
 // scripts/hero.py and scripts/flightkit.py. Use bind space for graphics and
@@ -11,7 +10,9 @@ export function suit(uniforms) {
   return new T.ShaderMaterial({
     name:'Suit', uniforms, defines,
     vertexShader:vertex,
-    fragmentShader:fragment.replace('/* key shadow */',uniforms.solar_active ? shadowCode :
+    // The city is always at night, where the suit takes no sun shadow:
+    // skip the shadow samplers and their lookups entirely.
+    fragmentShader:fragment.replace('/* key shadow */',
       'float sunlit(vec3 p,vec3 n,out float sky) {sky=1.;return 1.;}')
   })
 }
