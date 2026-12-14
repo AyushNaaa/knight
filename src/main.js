@@ -97,9 +97,15 @@ async function boot() {
     const ms = now - last
     const dt = Math.min(.1, ms / 1000)
     last = now
-    game.frame(dt, now / 1000)
-    govern(ms, dt)
+    // Keep the loop alive whatever one frame throws; report it once.
     requestAnimationFrame(loop)
+    try {
+      game.frame(dt, now / 1000)
+      govern(ms, dt)
+    } catch (err) {
+      if (!loop.failed) console.error('[vanta] frame failed', err)
+      loop.failed = true
+    }
   }
   requestAnimationFrame(loop)
   window.__vanta = { stage, city, game, shared, input }

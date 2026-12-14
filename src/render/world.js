@@ -91,7 +91,13 @@ vec3 windows(vec2 uv,float seed,float colW,float floorH,vec3 N,vec3 eye,float di
   float lit=step(h,occupancy);
   float tone=hash12(id*1.7+seed*37.);
   vec3 lamp=roomLamp(tone);
-  if(lobby){ lit=step(.25,h); lamp=roomLamp(fract(tone*3.1))*1.4; }
+  if(lobby){
+    // Shops: saturated interiors, one sign colour per frontage.
+    lit=step(.2,h);
+    float k=fract(tone*3.1);
+    lamp=k<.3?vec3(1.,.45,.2):k<.5?vec3(.25,.75,1.):k<.68?vec3(1.,.25,.55):k<.85?vec3(1.,.8,.5):vec3(.5,1.,.6);
+    lamp*=1.1;
+  }
   // A few screens flicker; most rooms are steady.
   float flick=tone>.93?.75+.25*step(.4,fract(uTime*(1.+tone*4.)+h*9.)):1.;
   // Interior mapping: trace the view ray into a box room behind the pane,
@@ -127,7 +133,17 @@ vec3 windows(vec2 uv,float seed,float colW,float floorH,vec3 N,vec3 eye,float di
   vec3 mirror=skyColor(normalize(r))*mix(.018,.32,fres)+vec3(.003,.002,.006);
   // Mullion shadow at the pane edge.
   float frame=smoothstep(0.,.06,min(min(f.x-lo.x,hi.x-f.x),min(f.y-lo.y,hi.y-f.y))*4.);
-  return (room*mix(.5,1.,frame)+mirror*(1.-lit*(1.-far)))*win;
+  vec3 outv=(room*mix(.5,1.,frame)+mirror*(1.-lit*(1.-far)))*win;
+  // A lit sign band over each shop.
+  if(lobby&&uv.y>4.55&&uv.y<5.35){
+    float sid=hash12(vec2(floor(uv.x/(cell.x*3.)),seed*19.));
+    vec3 sc=.5+.5*cos(6.2832*(sid+vec3(0.,.33,.67)));
+    sc=mix(sc,vec3(1.,.1,.05),step(.55,sid));
+    float letters=step(.4,hash12(floor(vec2(uv.x*2.2,uv.y*3.))+sid*7.))*step(.15,fract(uv.y*3.2));
+    outv=sc*(.35+1.6*letters)*step(.25,sid)*(1.-far);
+    glass=1.;
+  }
+  return outv;
 }
 
 // Billboards and blade signs.
@@ -242,14 +258,14 @@ void main(){
     vec3 paint=vec3(0.);
     if(vSurf.z>.5){
       float half_=vSurf.w*.5;
-      float centre=1.-smoothstep(.08,.14,abs(abs(q.y)-.14));
+      float centre=1.-smoothstep(.05,.08,abs(abs(q.y)-.12));
       float dash=step(.5,fract(q.x/9.));
       float lanes=0.;
       for(float k=1.;k<4.;k++){
         float at=k*3.6;
         if(at<half_-1.5) lanes+=(1.-smoothstep(.06,.1,abs(abs(q.y)-at)))*dash;
       }
-      paint=vec3(1.,.72,.2)*centre*.55+vec3(.6,.6,.65)*lanes*.35;
+      paint=vec3(.9,.55,.1)*centre*.4+vec3(.6,.6,.65)*lanes*.3;
     }
     float puddle=smoothstep(.55,.7,fbm(p.xz*.08));
     vec3 rd=reflect(-eye,N);
@@ -257,7 +273,7 @@ void main(){
     float fres=.04+.96*pow(1.-clamp(dot(eye,N),0.,1.),5.);
     vec3 sl=streetLight(p);
     col=base*(fill*1.4+sl*2.)+paint*(.25+sl*1.5);
-    col+=refl*fres*mix(.25,.9,puddle)+sl*puddle*1.6;
+    col+=refl*fres*mix(.1,.5,puddle)+sl*puddle*1.6;
   } else if(kind==6){
     vec2 tile=abs(fract(p.xz/1.5)-.5);
     float seam=smoothstep(.47,.5,max(tile.x,tile.y));

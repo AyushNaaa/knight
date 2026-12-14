@@ -296,7 +296,7 @@ export function createStage(canvas, shared) {
     const rw = Math.max(2, Math.round(w * s)), rh = Math.max(2, Math.round(h * s))
     main?.dispose()
     main = makeTarget(rw, rh, true, samples)
-    for (const t of bloomTargets) t.dispose()
+    for (const t of bloomTargets) { t.down.dispose(); t.up.dispose() }
     bloomTargets.length = 0
     let bw = rw, bh = rh
     for (let i = 0; i < LEVELS; i++) {

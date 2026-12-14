@@ -59,7 +59,7 @@ export function createLife(scene, city, shared) {
 
   // --- traffic -----------------------------------------------------------------
   const lanes = []
-  const heights = [24, 38, 55, 80, 120, 170]
+  const heights = [4.5, 7, 24, 38, 55, 80, 120, 170]
   const { streetsX, streetsZ } = city.streets
   for (const [x0, x1] of streetsX) {
     const cx = (x0 + x1) / 2

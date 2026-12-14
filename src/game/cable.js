@@ -1,4 +1,5 @@
 import * as T from 'three'
+const smoothstep = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
 // The grapple line: shot out from the hand, slack and ringing on the catch,
 // then drawn taut. A camera-facing ribbon rebuilt every frame.
@@ -16,12 +17,15 @@ export function createCable(scene, shared) {
   g.setIndex(idx)
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { uTime: shared.uTime, uHeat: { value: 0 } },
+    uniforms: { uTime: shared.uTime, uHeat: { value: 0 }, uReady: { value: 0 } },
     vertexShader: `attribute float along; varying float vA; void main(){ vA=along; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-    fragmentShader: `uniform float uTime; uniform float uHeat; varying float vA;
+    fragmentShader: `uniform float uTime; uniform float uHeat; uniform float uReady; varying float vA;
       void main(){
         float pulse=smoothstep(.06,0.,abs(fract(vA*1.5-uTime*3.)-.5)-.44);
         vec3 c=mix(vec3(.9,.16,.08),vec3(1.4,1.2,1.1),uHeat*.6)*(1.1+uHeat*1.4)+vec3(1.,.3,.2)*pulse*.8;
+        // Ready to let go: white-hot, racing pulses toward the hand.
+        float race=smoothstep(.08,0.,abs(fract(vA*4.+uTime*9.)-.5)-.4);
+        c=mix(c,vec3(2.6,2.3,2.)+vec3(.6,.9,1.4)*race,uReady);
         gl_FragColor=vec4(c,1.);
       }`
   })
@@ -35,7 +39,8 @@ export function createCable(scene, shared) {
   const side = new T.Vector3(), view = new T.Vector3(), tan = new T.Vector3(), sag = new T.Vector3(), wob = new T.Vector3()
   let anchor = null, age = 0, shot = 0, heat = 0, seed = 0
 
-  function step(dt, hand, target, tension, camera) {
+  function step(dt, hand, target, tension, camera, ready = 0) {
+    mat.uniforms.uReady.value += (smoothstep(ready, .55, .8) - mat.uniforms.uReady.value) * Math.min(1, dt * 20)
     if (target && (!anchor || anchor.distanceToSquared(target) > .01)) {
       anchor = target.clone(); age = 0; shot = 0; seed = Math.random() * 10; heat = 1
     } else if (!target) anchor = null

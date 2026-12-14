@@ -14,6 +14,7 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
   const hero = createHero(shared)
   scene.add(hero.root)
   for (const w of hero.wings) scene.add(w)
+  for (const t of hero.trails) scene.add(t)
   const cable = createCable(scene, shared)
   const hud = createHud(document.getElementById('hud'))
   const marks = {
@@ -149,6 +150,15 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     }
   }
 
+  // The rope's own grading of a let-go now (strand.js launch, manual).
+  function releaseWindow(a, v) {
+    const speed = v.length(), across = Math.hypot(v.x, v.z)
+    const angle = Math.atan2(v.y, across)
+    const loaded = ss(a.age, .102, .285) * ss(a.tension || 0, .08, .54) * ss(speed, 13, 31) * ss(across, 8, 19)
+    const timing = ss(angle, .02, .2) * (1 - .45 * ss(angle, .8, 1.2))
+    return loaded * timing
+  }
+
   let lastIntent = {}
   function tick() {
     t += BEAT
@@ -164,7 +174,9 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     lens.update(BEAT, intent, hero.root.position, extras.race?.target ?? null)
     hero.update(t, BEAT, motor, { glide: motor.action.glide })
     const grip = motor.action.anchor && (motor.action.mode === 'swing' || motor.action.move)
-    cable.step(BEAT, hero.hands[motor.action.hand >= 0 ? 0 : 1], grip ? motor.action.anchor : null, motor.action.tension || 0, camera)
+    // The line flares white-hot inside the perfect release window.
+    const window_ = motor.action.mode === 'swing' ? releaseWindow(motor.action, motor.velocity) : 0
+    cable.step(BEAT, hero.hands[motor.action.hand >= 0 ? 0 : 1], grip ? motor.action.anchor : null, motor.action.tension || 0, camera, window_)
     watch(BEAT)
     extras.race?.step(t, BEAT, motor, hud, award)
     extras.shards?.step(t, BEAT, motor, hud, award)

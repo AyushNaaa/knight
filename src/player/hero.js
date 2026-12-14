@@ -34,16 +34,16 @@ void main(){
   float ndl=dot(N,uKeyDir);
   // Hard bands: the suit is drawn in black with red light cut into it.
   float key=smoothstep(.0,.06,ndl)*.55+smoothstep(.5,.56,ndl)*.45;
-  float rim=pow(1.-clamp(dot(eye,N),0.,1.),2.6);
+  float rim=pow(1.-clamp(dot(eye,N),0.,1.),4.);
   vec3 h=normalize(uKeyDir+eye);
-  float spec=smoothstep(.965,.98,dot(N,h))*uGloss;
+  float spec=smoothstep(.985,.995,dot(N,h))*uGloss;
   // A cold sheen from the sky above, like rubber under a street lamp.
   float top=smoothstep(.55,.95,N.y);
-  vec3 col=uColor*(.25+key*.9)*vec3(1.,.35,.3);
-  col+=vec3(1.,.14,.06)*key*rim*1.4;
-  col+=vec3(1.,.3,.2)*spec*.45;
+  vec3 col=uColor*(.3+key*.6)*vec3(.8,.45,.45);
+  col+=vec3(1.,.12,.05)*key*rim*.9;
+  col+=vec3(.8,.35,.3)*spec*.22;
   col+=vec3(.22,.25,.4)*top*.06*uGloss;
-  col+=skyColor(normalize(vec3(-eye.x,.08,-eye.z)))*rim*.18;
+  col+=skyColor(normalize(vec3(-eye.x,.08,-eye.z)))*rim*.08;
   col+=uEmit*(1.+.25*sin(uTime*6.+uPulse));
   gl_FragColor=vec4(col,0.);
 }`
@@ -120,6 +120,10 @@ function helmetGeometry() {
     // A narrower jaw and a faceplate brow.
     if (y < 0) { x *= 1 - Math.min(.28, -y * 2.2); z *= 1 - Math.min(.12, -y) }
     if (z > .05 && y > -.02 && y < .05) z += .008
+    // A brow that comes down to a point between the eyes.
+    if (z > .06 && y > .02 && y < .1) { const v = 1 - Math.abs(x) / .12; z += .014 * Math.max(0, v); y -= .012 * Math.max(0, v) * (1 - (y - .02) / .08) }
+    // The back of the cowl sweeps down into the neck.
+    if (z < -.04 && y < .02) z *= 1.08
     p.setXYZ(i, x, y, z)
   }
   g.computeVertexNormals()
@@ -180,12 +184,18 @@ export function createHero(shared) {
   const belt = add(J.spine, new T.CylinderGeometry(.142, .142, .045, 20, 1, true), plate, 0, -.05, 0)
   belt.scale.set(1.1, 1, .7)
   add(J.spine, new T.BoxGeometry(.06, .035, .01), red, 0, -.05, .1)
-  const emblem = add(J.chest, emblemGeometry(), red, 0, .2, .118)
+  const emblem = add(J.chest, emblemGeometry(), red, 0, .2, .178)
   emblem.rotation.x = -.18
+  // A smaller chevron between the shoulder blades, read from behind.
+  const back = add(J.chest, emblemGeometry(), red, 0, .24, -.158)
+  back.rotation.set(.12, Math.PI, 0)
+  back.scale.setScalar(.6)
+  // Elbow caps blend the forearm into the upper arm.
+  for (const [side, s] of [['L', 1], ['R', -1]]) add(J['el' + side], new T.SphereGeometry(.056, 12, 10), black, 0, 0, 0)
   add(J.neck, limb(.058, .062, .08, 0), black, 0, .04, 0)
   const helmet = add(J.head, helmetGeometry(), black, 0, .07, .005)
   for (const s of [1, -1]) {
-    const eye = add(J.head, eyeGeometry(s), white, .012 * s, .082, .116)
+    const eye = add(J.head, eyeGeometry(s), white, .012 * s, .084, .129)
     eye.rotation.y = .32 * s
     eye.rotation.x = -.1
     // Swept fins at the back of the helmet.
@@ -193,7 +203,8 @@ export function createHero(shared) {
     fin.rotation.set(-1.9, 0, .35 * s)
   }
   for (const [side, s] of [['L', 1], ['R', -1]]) {
-    add(J['sh' + side], new T.SphereGeometry(.088, 14, 10), plate, 0, -.01, 0).scale.set(1.15, .95, 1.05)
+    // Deltoid: a smooth cap that blends the arm into the torso.
+    add(J['sh' + side], new T.SphereGeometry(.085, 16, 12), black, .005 * s, -.02, 0).scale.set(1.1, 1.05, 1)
     add(J['sh' + side], limb(.072, .056, .29, .24), black)
     add(J['el' + side], limb(.06, .046, .265, .16, 1, .95), plate)
     // A line of light along the outside of each gauntlet.
@@ -203,7 +214,9 @@ export function createHero(shared) {
     add(J['wr' + side], new T.BoxGeometry(.03, .06, .03), black, .035 * s, -.035, .025).rotation.z = .4 * s
     add(J['hip' + side], limb(.105, .07, .45, .18, 1, 1.05), black)
     add(J['kn' + side], limb(.07, .052, .45, .22, .95, 1.08), black)
-    add(J['kn' + side], new T.SphereGeometry(.062, 10, 8), plate, 0, 0, .012)
+    add(J['kn' + side], new T.SphereGeometry(.06, 12, 10), black, 0, 0, .006)
+    // Jet conduit glowing down the back of each calf.
+    add(J['kn' + side], new T.BoxGeometry(.012, .3, .01), red, 0, -.2, -.058)
     // Boot: a wedge with a glowing jet in the heel.
     const boot = add(J['an' + side], new T.BoxGeometry(.1, .09, .27), plate, 0, -.045, .05)
     boot.geometry.translate(0, 0, 0)
@@ -256,6 +269,26 @@ export function createHero(shared) {
     m.visible = false
     J['an' + side].add(m)
     return m
+  })
+
+  // Light trails from the boots at speed.
+  const TRAIL = 24
+  const trailMat = glowBlend(new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: { uFade: { value: 0 } },
+    vertexShader: `attribute float age; varying float vAge; void main(){ vAge=age; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform float uFade; varying float vAge; void main(){ float a=(1.-vAge)*(1.-vAge)*uFade; gl_FragColor=vec4(vec3(1.6,.12,.05)*a,0.); }`
+  }))
+  const trails = ['L', 'R'].map(side => {
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(TRAIL * 2 * 3), 3))
+    const age = new Float32Array(TRAIL * 2), idx = []
+    for (let i = 0; i < TRAIL; i++) { age[i * 2] = age[i * 2 + 1] = i / (TRAIL - 1); if (i < TRAIL - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2) } }
+    g.setAttribute('age', new T.BufferAttribute(age, 1))
+    g.setIndex(idx)
+    const m = new T.Mesh(g, trailMat)
+    m.frustumCulled = false
+    return { mesh: m, side, history: [] }
   })
 
   // --- animation ---------------------------------------------------------------
@@ -526,6 +559,25 @@ export function createHero(shared) {
       w.geometry.computeVertexNormals()
     }
 
+    // Trails: ribbons through the last few tenths of a second of ankle positions.
+    const trailOn = smooth(speed, 28, 55) * (mode === 'ground' || mode === 'land' ? 0 : 1)
+    trailMat.uniforms.uFade.value += (trailOn - trailMat.uniforms.uFade.value) * Math.min(1, dt * 6)
+    for (const tr of trails) {
+      const at = J['an' + tr.side].getWorldPosition(V())
+      tr.history.unshift(at)
+      if (tr.history.length > TRAIL) tr.history.length = TRAIL
+      tr.mesh.visible = trailMat.uniforms.uFade.value > .02 && tr.history.length > 2
+      if (!tr.mesh.visible) continue
+      const pos = tr.mesh.geometry.attributes.position
+      for (let i = 0; i < TRAIL; i++) {
+        const p = tr.history[Math.min(i, tr.history.length - 1)]
+        const w = .07 * (1 - i / TRAIL)
+        pos.setXYZ(i * 2, p.x, p.y + w, p.z)
+        pos.setXYZ(i * 2 + 1, p.x, p.y - w, p.z)
+      }
+      pos.needsUpdate = true
+    }
+
     // Jets.
     boostT = Math.max(0, boostT - dt)
     const power = Math.max(boostT * 2.2, extra.thrust || 0)
@@ -536,7 +588,7 @@ export function createHero(shared) {
   }
 
   return {
-    root, wings, hands, pace, update,
+    root, wings, hands, pace, update, trails: trails.map(t => t.mesh),
     boost() { boostT = .55 },
     get heroic() { return heroic }
   }
