@@ -1,9 +1,8 @@
 """Build the VANTA hero: a sculpted suit, rigged for swing's animation code.
 
-The underlayer is a signed-distance sculpt. It is polygonized with marching
-cubes, then Blender decimates it and weights it. Flight plates, visor, boot
-motors and wrist reels are built separately in flightkit.py, with rigid
-attachments to the same skeleton. The bone names and bind pose follow the rig that
+The suit is a continuous signed-distance sculpt. Blender decimates and
+weights it. The cowl fins, eyes and gloves use separate sharp edges
+attached to the same rig. The bone names and bind pose follow the rig that
 swing's procedural animation expects: an A-pose with the arms 45 degrees
 below horizontal, feet on the floor, facing +Z.
 
@@ -23,7 +22,7 @@ import numpy as np
 from skimage.measure import marching_cubes
 
 import bpy
-from flightkit import pilot_armor, grapple
+from flightkit import silhouette, grapple
 
 VOXEL = .003
 TARGET_FACES = 82000
@@ -270,46 +269,73 @@ def spline(rows, step=.004):
 
 
 def sculpt(arms):
-    # Torso: one lofted section, chest wide and deep over a tight waist.
-    #            y     half-width depth  centre
-    add('loft', .02, 'suit', spline([
-        (.875, .118, .094, -.016),
-        (.93, .158, .11, -.022),
-        (1.00, .148, .104, -.012),
-        (1.065, .126, .094, -.004),
-        (1.14, .133, .099, .0),
-        (1.22, .148, .107, -.002),
-        (1.30, .158, .112, -.006),
-        (1.37, .163, .107, -.014),
-        (1.43, .148, .094, -.02),
-        (1.485, .098, .074, -.026),
-        (1.52, .07, .066, -.026)]))
+    # A single section from the pelvic arch to the base of the neck.
+    # Set the hip high, taper the ribcage to the obliques, keep the sternum
+    # forward and pull the waist into the lumbar curve in profile.
+    add('loft', .021, 'suit', spline([
+        (.851, .041, .050, -.004),
+        (.897, .114, .091, -.012),
+        (.956, .124, .098, -.015),
+        (1.005, .119, .097, -.009),
+        (1.071, .112, .089, .001),
+        (1.133, .115, .097, .002),
+        (1.215, .136, .105, -.001),
+        (1.296, .166, .114, -.005),
+        (1.361, .175, .117, -.009),
+        (1.422, .164, .106, -.012),
+        (1.473, .124, .083, -.021),
+        (1.505, .085, .066, -.022),
+        (1.523, .064, .054, -.022)]))
     for s in (1, -1):
-        # Pecs with a crisp lower edge, a groove down the sternum, abs, lats, traps, glutes.
-        add('ellipsoid', .02, 'suit', (s*.072, 1.343, .056), (.09, .052, .036), basis=rot_z(s*6))
-        add('ellipsoid', .035, 'suit', (s*.112, 1.29, -.05), (.05, .11, .066))
-        add('cone', .03, 'suit', (s*.02, 1.512, -.036), (s*.155, 1.455, -.03), .042, .03)
-        add('ellipsoid', .03, 'suit', (s*.072, .912, -.07), (.08, .086, .07))
-        for y in (1.105, 1.162, 1.218):
-            add('ellipsoid', .02, 'suit', (s*.03, y, .08), (.03, .03, .014))
-    add('ellipsoid', .025, 'suit', (0, 1.335, .1), (.01, .06, .012), op='subtract')
-    # Flexible flight hood beneath the rigid helmet.
-    add('cone', .03, 'mask', (0, 1.43, -.02), (0, 1.62, -.01), .06, .05)
-    add('ellipsoid', .022, 'mask', (0, 1.696, -.015), (.077, .099, .09))
-    add('ellipsoid', .024, 'mask', (0, 1.65, .02), (.064, .078, .067))
-    # Arms and gloves.
+        # The obliques, lats and scapulae should merge at a grazing angle.
+        add('ellipsoid', .033, 'suit', (s*.066, 1.355, .069), (.094, .058, .045), basis=rot_z(s*7))
+        add('ellipsoid', .034, 'suit', (s*.111, 1.295, -.052), (.045, .12, .057), basis=rot_z(-s*13))
+        add('ellipsoid', .041, 'suit', (s*.073, 1.392, -.08), (.068, .093, .04), basis=rot_z(-s*14))
+        add('cone', .032, 'suit', (s*.025, 1.504, -.037), (s*.168, 1.463, -.03), .042, .035)
+        add('ellipsoid', .05, 'suit', (s*.054, .933, -.058), (.066, .106, .041))
+        for y,r in [(1.098,.076),(1.169,.081),(1.237,.084)]:
+            add('ellipsoid', .022, 'suit', (s*.031, y, r), (.036, .034, .021))
+        add('cone', .015, 'suit', (s*.013, 1.442, .078), (s*.145, 1.458, .03), .012, .017)
+    add('ellipsoid', .014, 'suit', (0, 1.343, .116), (.007, .061, .01), op='subtract')
+    # Taut hood. The brow flows into a long nasal ridge and the planes
+    # under the cheeks meet a narrow chin. No separate helmet or collar.
+    add('cone', .031, 'mask', (0, 1.456, -.025), (0, 1.637, -.012), .061, .052)
+    add('loft', .014, 'mask', spline([
+        (1.564, .019, .022, .054),
+        (1.576, .033, .045, .032),
+        (1.603, .049, .071, .007),
+        (1.636, .058, .082, -.003),
+        (1.663, .067, .088, -.01),
+        (1.681, .07, .086, -.011),
+        (1.703, .074, .093, -.012),
+        (1.735, .074, .092, -.012),
+        (1.765, .066, .081, -.013),
+        (1.785, .05, .061, -.013),
+        (1.797, .027, .034, -.013),
+        (1.8, .006, .008, -.013)]))
+    for s in (-1,1):
+        add('cone', .009, 'mask', (s*.014,1.691,.077),(s*.057,1.708,.046),.009,.008)
+        add('cone', .012, 'mask', (s*.028,1.657,.062),(s*.049,1.665,.042),.009,.009)
+        add('cone', .011, 'mask', (s*.024,1.585,.044),(s*.045,1.619,-.014),.013,.011)
+        add('cone', .01, 'mask', (s*.048,1.597,-.015),(s*.015,1.47,.045),.008,.013)
+    add('cone', .009, 'mask', (0,1.694,.074),(0,1.646,.088),.008,.007)
+    add('ellipsoid', .008, 'mask', (0,1.59,.067),(.026,.018,.013))
+    add('ellipsoid', .003, 'mask', (0,1.615,.079),(.023,.004,.009),op='subtract')
     for s, a in arms.items():
         U, E, H, d, n = a['U'], a['E'], a['H'], a['d'], a['n']
         along = basis_from(d, n)
-        add('ellipsoid', .03, 'suit', U + d*.02 + (0, .016, 0), (.064, .058, .066))
-        add('cone', .03, 'suit', U, E, .053, .041)
-        add('ellipsoid', .03, 'suit', U + d*.135 + FORWARD*.018, (.088, .045, .047), basis=along)
-        add('ellipsoid', .03, 'suit', U + d*.12 - FORWARD*.022, (.09, .04, .038), basis=along)
-        add('ellipsoid', .02, 'suit', E, (.04, .04, .04))
-        add('cone', .025, 'glove', E, H, .043, .029)
-        add('ellipsoid', .03, 'glove', E + d*.075, (.085, .042, .04), basis=along)
-        add('cone', .01, 'glove', E + d*.16, H - d*.004, .0345, .0322)
-        add('ellipsoid', .015, 'glove', H, (.03, .026, .03))
+        # The clavicle rises toward the shoulder point, where a short,
+        # flattened deltoid descends into the triceps.
+        add('cone', .026, 'suit', (s*.101,1.454,-.015), U + d*.034, .061, .056)
+        add('cone', .016, 'suit', (s*.077,1.485,-.016), (s*.198,1.477,-.011), .027, .021)
+        add('cone', .035, 'suit', U, E, .052, .033)
+        add('ellipsoid', .019, 'suit', U + d*.064 - n*.013, (.082, .042, .058), basis=along)
+        add('ellipsoid', .023, 'suit', U + d*.166 + FORWARD*.014 + n*.01, (.089, .041, .043), basis=along)
+        add('ellipsoid', .021, 'suit', U + d*.133 - FORWARD*.022 - n*.013, (.097, .037, .032), basis=along)
+        add('cone', .018, 'glove', E, H, .036, .024)
+        add('ellipsoid', .021, 'glove', E + d*.076 + FORWARD*.007, (.093, .045, .04), basis=along)
+        add('cone', .014, 'glove', E + d*.092 - n*.015, H - d*.004, .032, .028)
+        add('ellipsoid', .013, 'glove', H, (.026, .022, .031))
         add('box', .015, 'glove', H + d*.05 + n*.004, (.046, .015, .041),
             basis_from(d, n), .011)
         add('ellipsoid', .012, 'glove', H + d*.035 + FORWARD*.026 + n*.012, (.034, .017, .022),
@@ -328,23 +354,25 @@ def sculpt(arms):
         add('cone', .009, 'glove', first['index'][0], first['pinky'][0], .0112, .0105)
         # Legs and boots.
         P, K, A = a['P'], a['K'], a['A']
-        add('cone', .04, 'suit', P, K, .088, .052)
-        add('ellipsoid', .04, 'suit', P + (K-P)*.4 + (0, 0, .025), (.062, .18, .062))
-        add('ellipsoid', .03, 'suit', P + (K-P)*.78 + (-s*.022, 0, .02), (.04, .06, .04))
-        add('ellipsoid', .04, 'suit', P + (K-P)*.45 + (0, 0, -.03), (.058, .16, .058))
-        add('ellipsoid', .04, 'suit', P + (K-P)*.25 + (-s*.035, 0, 0), (.05, .12, .06))
-        add('ellipsoid', .025, 'suit', K + (0, 0, .008), (.047, .047, .047))
-        add('cone', .03, 'boot', K, A, .049, .034)
-        add('ellipsoid', .035, 'boot', K + (A-K)*.27 + (0, 0, -.022), (.05, .115, .052))
-        add('ellipsoid', .03, 'boot', K + (A-K)*.36 + (-s*.012, 0, -.018), (.04, .09, .045))
+        add('cone', .041, 'suit', P + (-s*.013, .008, 0), K, .066, .044)
+        add('ellipsoid', .035, 'suit', P + (K-P)*.4 + (-s*.008, 0, .024), (.062, .202, .060))
+        add('ellipsoid', .026, 'suit', P + (K-P)*.78 + (-s*.022, 0, .023), (.034, .068, .036))
+        add('ellipsoid', .038, 'suit', P + (K-P)*.415 + (-s*.01, 0, -.024), (.058, .179, .053))
+        add('ellipsoid', .036, 'suit', P + (K-P)*.23 + (-s*.028, 0, -.002), (.047, .121, .053))
+        add('ellipsoid', .016, 'suit', K + (0, 0, .022), (.035, .04, .029))
+        add('cone', .027, 'boot', K, A, .041, .029)
+        add('ellipsoid', .026, 'boot', K + (A-K)*.305 + (s*.005, 0, -.026), (.046, .119, .048))
+        add('ellipsoid', .026, 'boot', K + (A-K)*.36 + (-s*.014, 0, -.024), (.04, .094, .041))
         add('ellipsoid', .02, 'boot', A, (.038, .038, .038))
         add('ellipsoid', .02, 'boot', (s*.104, .042, -.056), (.038, .042, .046))
-        add('cone', .025, 'boot', (s*.106, .046, -.03), (s*.114, .033, .1), .042, .04)
-        add('cone', .02, 'boot', (s*.114, .033, .1), (s*.118, .03, .176), .036, .029)
-        add('box', .006, 'sole', (s*.111, .009, .058), (.047, .009, .135), np.eye(3), .006)
-    # An integrated belt: a slightly raised band and a flat buckle.
-    add('band', .004, 'belt', (0, 1.0, -.01), .147, .113, .021)
-    add('box', .004, 'belt', (0, 1.0, .106), (.03, .022, .008), np.eye(3), .004)
+        add('cone', .024, 'boot', (s*.105,.068,-.024), (s*.113,.037,.083), .036, .032)
+        add('ellipsoid', .021, 'boot', (s*.114,.027,.103), (.046,.036,.081))
+        add('ellipsoid', .016, 'boot', (s*.108,.022,.15), (.037,.026,.052))
+        # The contact patch runs through a raised arch, with a round heel
+        # and asymmetrical toe. Slice the field at floor height at the end.
+        add('ellipsoid', .014, 'sole', (s*.104,.013,-.046), (.036,.024,.056))
+        add('ellipsoid', .019, 'sole', (s*.111,.015,.045), (.033,.016,.074))
+        add('ellipsoid', .012, 'sole', (s*.115,.012,.115), (.046,.02,.075))
 
 
 def field():
@@ -530,13 +558,13 @@ def export(path, mesh, joints, weights, arms):
     part = part_of(points.astype(float)).astype(np.float32)
     glb = GLB()
     names = list(JOINTS)
-    armor = pilot_armor(arms).geometry()
-    tris = np.concatenate((tris, armor.indices + len(points)))
-    points = np.vstack((points, armor.points))
-    normals = np.vstack((normals, armor.normals))
-    part = np.concatenate((part, armor.parts))
-    rigid = np.zeros((len(armor.points), 4), int)
-    rigid[:, 0] = [names.index(bone) for bone in armor.bones]
+    details = silhouette(arms, mesh).geometry()
+    tris = np.concatenate((tris, details.indices + len(points)))
+    points = np.vstack((points, details.points))
+    normals = np.vstack((normals, details.normals))
+    part = np.concatenate((part, details.parts))
+    rigid = np.zeros((len(details.points), 4), int)
+    rigid[:, 0] = [names.index(bone) for bone in details.bones]
     joints = np.vstack((joints, rigid))
     weights = np.vstack((weights, np.tile([1, 0, 0, 0], (len(rigid), 1))))
     count = len(points)

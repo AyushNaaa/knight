@@ -1,3 +1,19 @@
+# Skyline and silhouette revision
+
+Reference images supplied in Pictures/Screenshots on December 14, 2026 at 11:58:17 and 11:45:34. Keep the ground car, retractable cape, city limits and three islands.
+
+First release
+
+- [ ] Sculpt a seamless tapered black suit, angular cowl, slanted luminous eyes, single red chest mark and glove fins using the supplied artwork. Verify rig and cape.
+- [ ] Rebuild Sable bodywork in Blender with a low, sharp silhouette and verify wheels, canopy, lighting and handling.
+- [ ] Verify both new models in the production renderer, push the model changes and check them live.
+
+Second release
+
+- [ ] Compare the original Swing distance pipeline, audit island facades, remove grey flattening, replace the rocky void with modelled lit city in every direction.
+- [ ] Add a persistent rain toggle with world-space drops, surface impacts and water response. Check wet and dry from flight, driving and water level.
+- [ ] Review the combined art in Chrome, refine after viewing, compare frame cost, rerun regression suites, publish and verify on Pages.
+
 # VANTA • Nightfall
 
 ## Plan for the playable revision

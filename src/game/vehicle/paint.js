@@ -21,7 +21,7 @@ void main(){
 // The fine windows and film grain are filtered as the vehicle recedes.
 const fragmentShader = /* glsl */ `
 uniform vec3 sun;
-uniform float night,braking,pulse;
+uniform float night,braking,pulse,rain,time,wheelAngle;
 varying vec3 P,N,local;
 varying float part;
 ${aerial}
@@ -35,14 +35,23 @@ vec3 skyline(vec3 ray){
   float h=ray.y*.85+P.y*.002;
   float tower=.12+.56*hash(vec2(floor(u),13.));
   float sky=smoothstep(tower-.018,tower+.022,h);
-  float ribbon=1.-smoothstep(.008,.04,abs(fract(u)-.91));
+  float width=min(.21,fwidth(u)*.7);
+  float ribbon=1.-smoothstep(.008,.04+width,abs(fract(u)-.91));
   vec2 pane=vec2(u*6.,h*22.);
   vec2 inset=abs(fract(pane)-.5);
   float window=smoothstep(.3,.93,hash(floor(pane)))*
     (1.-smoothstep(.18,.33,max(inset.x,inset.y)));
-  vec3 glass=vec3(.09,.13,.24)+window*vec3(.89,.57,.65)+ribbon*vec3(1.9,.09,.17);
+  float rail=1.-smoothstep(.006,.03,abs(ray.y+.085-ribbon*.012));
+  float fascia=sin(6.*u+.78)*.13+.28;
+  float strip=1.-smoothstep(.018,.055,abs(h-fascia));
+  float fade=1.-smoothstep(.18,1.4,max(fwidth(pane.x),fwidth(pane.y)));
+  vec3 glass=vec3(.063,.067,.168)+window*vec3(.81,.54,.67)*fade
+    +ribbon*vec3(1.84,.046,.092)*(.82+rain*.32)
+    +strip*mix(vec3(1.48,.09,.18),vec3(.47,.59,1.3),step(.52,hash(vec2(floor(u),12.))));
   vec3 cloud=mix(vec3(1.5,.08,.18),vec3(.18,.25,.41),max(ray.y,0.));
-  return mix(vec3(.025,.035,.055),mix(glass,cloud,sky),smoothstep(-.24,.08,h));
+  vec3 asphalt=vec3(.021,.026,.041)+rain*glass*.18;
+  return mix(asphalt,mix(glass,cloud,sky),smoothstep(-.23,.18,h))+
+    rail*vec3(.68,.72,1.14)*(.41+.5*rain);
 }
 void main(){
   vec3 n=normalize(N),v=normalize(cameraPosition-P);
@@ -53,8 +62,8 @@ void main(){
   vec3 r=reflect(-v,n);
   vec3 env=skyline(r);
   int k=int(part+.5);
-  vec3 base=vec3(.055,.069,.099);
-  float sheen=.185;
+  vec3 base=vec3(.016,.021,.041);
+  float sheen=.155+.051*rain;
   vec3 emit=vec3(0.);
   if(k==1) {
     vec2 uv=vec2(local.z+local.x,local.z-local.x)*148.;
@@ -62,12 +71,34 @@ void main(){
     base=vec3(.028,.03,.044)*(.95+.29*twill*(1.-smoothstep(2.,8.,d)));
     sheen=.074;
   }
-  if(k==2){base=vec3(.27,.295,.36); sheen=.38;}
+  if(k==2){
+    base=vec3(.19,.21,.272);
+    sheen=.34;
+    // A fixed caliper seen through rotating blades. Undo wheel spin
+    // on the ceramic disc only, so the drilled holes still rotate.
+    if(local.x>.218 && local.x<.224 && length(local.yz)>.15){
+      float phi=atan(local.z,local.y)+wheelAngle;
+      float pad=smoothstep(.74,.85,-sin(phi));
+      base=mix(vec3(.138,.154,.202),vec3(.61,.017,.05),pad);
+      sheen=.186;
+    }
+  }
   if(k==3){base=vec3(.027,.025,.034); sheen=.036;}
-  if(k==4){base=vec3(.012,.027,.061); sheen=.37;
-    vec2 streak=local.xz*vec2(202.,74.);
-    float drop=step(.886,hash(floor(streak)))*(1.-smoothstep(.06,.23,length(fract(streak)-.5)));
-    base+=drop*vec3(.19,.14,.23)*(1.-smoothstep(3.,9.,d));
+  if(k==4){base=vec3(.011,.018,.034);sheen=.37;}
+  if(k==0 || k==4){
+    // Project beads onto the coachwork. A moving waterline shears the
+    // droplets into short runnels near the base of each window.
+    vec2 uv=(local.xz+vec2(.79,.39)*local.y)*vec2(97.,79.);
+    float detail=1.-smoothstep(.42,1.88,max(fwidth(uv.x),fwidth(uv.y)));
+    vec2 cell=floor(uv);
+    float seed=hash(cell);
+    float age=fract(seed*3.+time*.53);
+    vec2 bead=fract(uv)-vec2(.19+.62*hash(cell+1.),.29+.44*seed);
+    bead.y*=1.-.36*(1.-n.y);
+    float drop=(1.-smoothstep(.11,.24,length(bead)))*step(.79,seed)*rain*detail;
+    drop*=smoothstep(0.,.08,age)*(1.-smoothstep(.72,1.,age));
+    base+=drop*vec3(.31,.35,.48)*smoothstep(-.04,.14,bead.x+bead.y);
+    env*=1.-.61*drop;
   }
   if(k==5)emit=vec3(3.56,3.42,3.63);
   if(k==6)emit=vec3(2.6,.033,.086)*(1.+1.21*braking);
@@ -82,7 +113,7 @@ void main(){
   vec3 color=base*(vec3(.35,.33,.58)+vec3(.93,.78,.76)*exposed);
   color+=(.48+.52*exposed)*sheen*(env*(.42+fresnel*2.9)
      +highlight*vec3(3.96,3.64,3.87)+line*vec3(3.,.14,.29));
-  color+=fresnel*mix(vec3(.075,.116,.163),vec3(.87,.054,.15),smoothstep(-.9,.9,r.x))*
+  color+=fresnel*mix(vec3(.126,.208,.375),vec3(.63,.038,.109),smoothstep(-.9,.9,r.x))*
         min(1.,sheen*6.);
   color=air(color,P)+emit*(1.-smoothstep(95.,310.,d));
   gl_FragColor=vec4(color,0.);
@@ -122,7 +153,8 @@ function lights(uniforms) {
 
 export function bodywork(ctx,scene) {
   const {sun,night,mist}=ctx.u
-  const uniforms={sun,night,mist,braking:{value:0},pulse:{value:0},reach:{value:12}}
+  const uniforms={sun,night,mist,rain:ctx.u.rain??{value:0},time:ctx.u.time??{value:0},
+    wheelAngle:{value:0},braking:{value:0},pulse:{value:0},reach:{value:12}}
   const paint=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms})
   const root=new T.Group(),shell=new T.Group()
   root.name='Sable'
@@ -150,7 +182,7 @@ export function bodywork(ctx,scene) {
   hinge.position.set(0,.812,1.31)
   glass.position.copy(hinge.position).negate()
   hinge.add(glass)
-  flap.position.set(0,1.032,-2.03)
+  flap.position.set(0,.94,-2.03)
   shell.add(hull,hinge,flap)
   const wheels=[tyre,tyre.clone(),tyre.clone(),tyre.clone()]
   root.add(...wheels)
@@ -172,6 +204,7 @@ export function bodywork(ctx,scene) {
       hinge.rotation.x=opening*.89
       flap.rotation.x=.59*brake*Math.min(1,Math.abs(speed)*.069)
       uniforms.braking.value=brake
+      uniforms.wheelAngle.value=spin
       uniforms.pulse.value=opening
       uniforms.reach.value=car.reach
       for(let i=0;i<4;i++){

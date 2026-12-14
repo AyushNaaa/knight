@@ -60,7 +60,8 @@ try{
    return {gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown',median:samples[50],p95:samples[95],
      res:[gl.drawingBufferWidth,gl.drawingBufferHeight],info:ctx.renderer.info.render,position:game.motor.position.toArray()}
  }))
- if(devices)await inputs()
+ if(process.argv.includes('--models'))await models()
+ else if(devices)await inputs()
  else if(process.argv.includes('--tour'))await tour()
  else if(label!=='baseline')await exercise()
  assert.deepEqual(errors,[])
@@ -327,4 +328,69 @@ async function inputs(){
  await press(3)
  await p.waitForFunction(()=>vanta.game.motor.fuel<1)
  console.log('Touch controls, rotation, menu and simulated standard controller passed')
+}
+
+// Force close views through the production ink, bloom and light passes.
+// Freeze simulation between views to compare the same pose from all sides.
+async function models(){
+ await p.evaluate(async()=>{
+   const {game}=vanta
+   await game.car.ready
+   game.state.paused=true
+   const hero=game.actor.actor
+   if(hero.skeleton.bones.length!==68)throw Error('Unexpected pilot rig')
+   const sable=vanta.ctx.scene.getObjectByName('Sable')
+   if(!sable||sable.visible)throw Error('Vehicle was not stowed')
+ })
+ async function view(name,angle,range,height,pitch,vehicle=false){
+   await p.evaluate(({angle,range,height,pitch,vehicle})=>{
+     const {ctx,game}=vanta
+     const {camera}=ctx
+     const target=vehicle?game.car.position:game.actor.root.position
+     const yaw=angle+(vehicle?game.car.yaw:game.motor.yaw)
+     camera.position.set(Math.sin(yaw)*range,pitch,Math.cos(yaw)*range).add(target)
+     camera.position.y+=height
+     camera.lookAt(target.x,target.y+height,target.z)
+     camera.fov=38
+     camera.updateProjectionMatrix()
+     ctx.cut?.()
+     for(let i=0;i<3;i++)game.render(0)
+   },{angle,range,height,pitch,vehicle})
+   await p.screenshot({path:file+name+'.jpg',type:'jpeg',quality:97,style:'body > :not(#scene){visibility:hidden!important}'})
+ }
+ await view('pilot',0,3.28,1,.09)
+ await view('face',.24,1.15,1.52,.01)
+ await view('profile',Math.PI/2,3.28,1,.06)
+ await view('back',Math.PI,3.28,1,.06)
+ const street=await p.evaluate(()=>{
+   const {game}=vanta
+   game.state.paused=false
+   game.reset({position:[53,-19.2,802],heading:Math.PI,view:{yaw:0,pitch:.13,zoom:6}})
+   for(let i=0;i<20;i++)game.step({},{})
+   game.state.paused=true
+   return game.motor.action.mode
+ })
+ assert.equal(street,'ground')
+ await view('street-pilot',-.43,3.28,1,.04)
+ const board=await p.evaluate(()=>{
+   const {game}=vanta
+   game.state.paused=false
+   for(let i=0;i<240&&game.car.mode!=='drive';i++)game.step({carDown:i===0},{})
+   game.state.paused=true
+   return [game.car.mode,game.actor.root.visible,vanta.ctx.scene.getObjectByName('Sable').visible]
+ })
+ assert.deepEqual(board,['drive',false,true])
+ await view('prow',.64,6.1,.7,1.03,true)
+ await view('stern',Math.PI-.69,6.1,.74,1.18,true)
+ await view('side',Math.PI/2,5.6,.66,.38,true)
+ const open=await p.evaluate(()=>{
+   const {game}=vanta
+   game.state.paused=false
+   for(let i=0;i<11;i++)game.step({carDown:i===0,glide:true},{})
+   game.state.paused=true
+   return game.car.opening
+ })
+ assert.ok(open>.5)
+ await view('canopy',-1.09,5.9,.9,2.05,true)
+ console.log('Model views and deployment passed',board,open)
 }

@@ -105,3 +105,12 @@ test('all wheels follow a sloped bridge above open water, with no airborne place
   assert.ok(Math.abs(car.position.y-asphalt-.1*car.position.z)<1e-6)
   assert.ok(Math.abs(Math.tan(car.pitch)-.1)<1e-6)
 })
+
+test('overhangs clear the canopy but stop the swept rear fins on both sides',()=>{
+  for(const x of [-1.1,0,1.1]){
+    const {run,car}=road({shapes:[{x,y:asphalt+1.56,z:8,w:.3,h:.16,d:.4}]})
+    run(180,{y:1})
+    if(x===0)assert.ok(car.position.z>15)
+    else assert.ok(car.position.z>9&&car.position.z<10.5)
+  }
+})

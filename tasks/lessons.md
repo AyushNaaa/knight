@@ -1,5 +1,9 @@
 # Lessons
 
+- For this revision, ship the pilot and car together before integrating the separate skyline and rain work. Test close views of both game models in the actual postprocessing pipeline.
+
+- Review the full skyline from the summit in all directions. A distant rock cluster can read as a featureless building. Keep rendered scenery beyond the gameplay boundary. Use the supplied silhouette as the suit reference and check it in profile as well as from behind.
+
 ## Release verification
 - On project Pages use relative paths for the icons and web app manifest. Test each response and validate the framed link against the project directory.
 - Follow the active renderer through its feature flags. The archipelago uses river/channel.js, so changing only the fallback water mesh leaves the new channels empty.

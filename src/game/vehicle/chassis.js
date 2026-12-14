@@ -5,7 +5,7 @@ import {asphalt} from '../../world/street/map.js'
 const {min,max,abs,cos,sin,sign,hypot,exp}=Math
 const {clamp}=MathUtils
 export const ease=(a,b,rate,dt)=>b+(a-b)*exp(-rate*dt)
-const W=1.175,D=2.62,axle=1.57,track=.913
+const halfWidth=1.182,halfLength=2.674,axle=1.57,track=.913
 const gears=[17.3,27.6,39.8,51.6,65,81.5]
 const inside=(x,z,pad=0)=>limits.some(b=>x>=b.west+pad&&x<=b.east-pad&&z>=b.north+pad&&z<=b.south-pad)
 
@@ -37,7 +37,7 @@ export function parking(p,yaw){
         // Keep at least a pilot's width between the request and the body.
         const longitudinal=abs((p.x-x)*dx+(p.z-z)*dz)
         const lateral=abs((p.x-x)*dz-(p.z-z)*dx)
-        if(longitudinal<D+.54&&lateral<W+.54)continue
+        if(longitudinal<halfLength+.54&&lateral<halfWidth+.54)continue
         points.push({x,y:asphalt,z,yaw:Math.atan2(dx*direction,dz*direction),
           score:gap+(side!==-direction?.8:0)+3*(1-abs(forward))})
       }
@@ -48,8 +48,11 @@ export function parking(p,yaw){
 
 // Separating-axis test in the horizontal plane. Return the minimum
 // translation vector so a glancing collision leaves tangent speed intact.
-function obstacle(s,p,fx,fz) {
-  const x=p.x-s.x,z=p.z-s.z
+function obstacle(s,p,fx,fz,side=0) {
+  // Above the canopy, only the swept tips at the rear occupy space.
+  const W=side?.13:halfWidth,D=side?.21:halfLength
+  const x=p.x-s.x+(side?side*1.064*fz-2.414*fx:0)
+  const z=p.z-s.z-(side?side*1.064*fx+2.414*fz:0)
   let depth=Infinity,nx=0,nz=0
   if(s.r) {
     const u=x*fz-z*fx,v=x*fx+z*fz
@@ -141,14 +144,16 @@ export function chassis(geo,isWater=waterAt) {
   function blocked(at,fx,fz){
     let deepest=null
     for(const s of nearby){
-      if(!s.player||s.maxY<at.y+.191||s.minY>at.y+1.35)continue
+      if(!s.player||s.maxY<at.y+.191||s.minY>at.y+1.62)continue
       const top=geo.top(s,at.x,at.z)
       // The next ramp begins under the nose before the centre of the
       // chassis reaches its seam. Compare the ramp with the pitched body
       // at that seam. A raised guard still stands above this clearance.
       const reach=s.slope ? Math.max(0,abs((at.x-s.x)*s.sin+(at.z-s.z)*s.cos)-s.d*.5) : 0
-      if(top<=at.y+.195+abs(s.slope)*reach||geo.bottom(s,at.x,at.z)>at.y+1.34)continue
-      const normal=obstacle(s,at,fx,fz)
+      const underside=geo.bottom(s,at.x,at.z)-at.y
+      if(top<=at.y+.195+abs(s.slope)*reach||underside>1.62)continue
+      const normal=underside<=1.35?obstacle(s,at,fx,fz):
+        obstacle(s,at,fx,fz,1)??obstacle(s,at,fx,fz,-1)
       if(normal&&(!deepest||normal.depth>deepest.depth)){
         normal.vx=s.vx
         normal.vz=s.vz

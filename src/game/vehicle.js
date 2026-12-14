@@ -57,12 +57,12 @@ export function createVehicle(ctx,motor,actor,lens,load=loadBodywork){
   const pilot=new Vector3(),from=new Vector3(),to=new Vector3(),last=new Vector3()
   const fromRoad=new Vector3(),toRoad=new Vector3()
   let model,mode,age,notice,until,auto,request,arrival,roam,impactAt
-  const collider={w:2.31,h:1.24,d:5.16,tag:'sable',id:90000000,grip:false}
+  const collider={w:2.364,h:1.35,d:5.348,tag:'sable',id:90000000,grip:false}
   const movers=ctx.movers
   ctx.movers=(t,pos)=>{
     const fleet=movers?.(t,pos)??[]
     if(mode!=='parked'||!pos||Math.abs(at.x-pos.x)>12||Math.abs(at.z-pos.z)>12)return fleet
-    Object.assign(collider,{x:at.x,y:at.y+.62,z:at.z,yaw:car.yaw})
+    Object.assign(collider,{x:at.x,y:at.y+.675,z:at.z,yaw:car.yaw})
     return fleet.concat(collider)
   }
 

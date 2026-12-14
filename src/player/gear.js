@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-// One continuous pleated cape stored in the shoulder fairings. On deployment
+// One continuous pleated cape folded into the shoulder line. On deployment
 // the spars telescope outward, then lock into a swept glider. The shoulders
 // set the wing frame. Roll, brakes and airspeed flex the outer panels.
 const COLS = 48, ROWS = 14
@@ -86,10 +86,10 @@ void main(){
 
 export function gear({root, bones, bind, uniforms}) {
   const at = (name, x, y, z) => socket(bones, bind, name, new T.Vector3(x, y, z))
-  const origin=at('spine_03',0,1.446,-.132)
-  const across=at('spine_03',1,1.446,-.132)
-  const back=at('spine_03',0,.446,-.132)
-  const above=at('spine_03',0,1.446,-1.132)
+  const origin=at('spine_03',0,1.446,-.083)
+  const across=at('spine_03',1,1.446,-.083)
+  const back=at('spine_03',0,.446,-.083)
+  const above=at('spine_03',0,1.446,-1.083)
   const O=new T.Vector3(), X=new T.Vector3(), A=new T.Vector3(), N=new T.Vector3()
   const geometry=new T.PlaneGeometry(1,1,COLS,ROWS)
   const {position}=geometry.attributes

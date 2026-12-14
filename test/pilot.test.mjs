@@ -11,11 +11,30 @@ async function model(name){
   return new GLTFLoader().parseAsync(buffer.slice(byteOffset,byteOffset+byteLength),'')
 }
 
-test('the pilot keeps rigid flight kit on a normalized skeleton',async()=>{
+test('the tapered suit keeps the cowl tips, slanted lenses and paired fins on a normalized skeleton',async()=>{
   const pilot=makePlayer(await model('hero'))
-  const {skinWeight,skinIndex,_part}=pilot.actor.geometry.attributes
+  const {skinWeight,skinIndex,_part,position}=pilot.actor.geometry.attributes
   const ids=new Set(_part.array)
-  for(const id of [6,7,8,9,10,11]) assert(ids.has(id))
+  assert.deepEqual([...ids].sort(),[0,1,2,3,5,6,8])
+  const points=[]
+  for(let i=0;i<position.count;i++){
+    const {x,y,z}=new Vector3().fromBufferAttribute(position,i)
+    points.push({x,y,z,part:_part.getX(i),bone:pilot.bones[skinIndex.getX(i)].name})
+  }
+  const width=y=>Math.max(...points.filter(p=>p.part===0&&Math.abs(p.y-y)<.005).map(p=>Math.abs(p.x)))
+  assert(width(1.08)<.122&&width(.94)<.165)
+  assert(width(1.45)>1.85*width(1.08))
+  for(const [side,arm] of [[1,'lowerarm_l'],[-1,'lowerarm_r']]){
+    const half=points.filter(p=>side*p.x>0)
+    const eyes=half.filter(p=>p.part===8)
+    assert(eyes.length>30&&eyes.every(p=>p.bone==='head'&&p.z>0))
+    const inner=eyes.filter(p=>Math.abs(p.x)<.02), outer=eyes.filter(p=>Math.abs(p.x)>.053)
+    assert(outer.length&&inner.length&&Math.min(...outer.map(p=>p.y))>Math.max(...inner.map(p=>p.y))+.012)
+    const ear=half.filter(p=>p.part===6&&p.y>1.90)
+    assert(ear.length&&ear.every(p=>p.bone==='head'))
+    const fins=half.filter(p=>p.part===6&&p.bone===arm)
+    assert.equal(fins.length,2*4*6)
+  }
   for(let i=0;i<skinWeight.count;i++){
     const w=skinWeight.getX(i)+skinWeight.getY(i)+skinWeight.getZ(i)+skinWeight.getW(i)
     assert(Math.abs(1-w)<.00001)
