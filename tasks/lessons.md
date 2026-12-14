@@ -53,3 +53,14 @@
   `game.render` to know which side to cut.
 - After renaming module constants, grep every use: the summon search kept the
   old names and threw only at runtime, which the unit tests never reached.
+- On a busy laptop GPU timings drift by 5 ms or more between runs. Compare
+  two configurations frame by frame (toggle every other frame, median each
+  side); a same-versus-same control should differ by under 0.1 ms.
+- Hide a self-managing layer by its materials (material.visible=false), not
+  object.visible: layers that trim themselves to the frustum set visible
+  again every frame, so the test silently measures nothing.
+- To tell fill from geometry cost, shrink the scene target's viewport while
+  keeping everything else: if time falls with area, it is fill.
+- Under vsync, a governor that judges each step by the frame rate sees no
+  gain until the frame fits a refresh. Keep stepping while the rate is
+  stuck on a lower stair.

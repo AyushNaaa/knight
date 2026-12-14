@@ -26,12 +26,28 @@ Second release
 - Rain: world-space drops on the real roofs, wet ground with a sky sheen,
   lamp streaks and rings, rings and dimples on the water, and a pause-menu
   switch that persists (verified live: on, off, off after reload).
-- Performance (Iris Xe): summit and glide 16.7 ms median. Street level is
-  GPU-bound at about 33 ms (about 1.6M triangles; measured 36 ms GPU at full
-  level and about 28 ms without MSAA). Whole-block culling saved about 3 ms of
-  main-thread time per frame; the governor now tries a lighter level when
-  smaller frames buy nothing. Street-level 60 fps needs occlusion culling of
-  the near district geometry.
+- Performance (Iris Xe): summit, glide and street driving 16.7 ms median.
+  The street scene pass is fill-bound (a quarter of the pixels halves it),
+  but under vsync each small step showed no gain, so the governor gave up at
+  30 fps. It now walks down the stair a level at a time and a laptop window
+  may fall to 66% scale. Whole-block culling saved about 3 ms of main-thread
+  time. No single layer dominates (interleaved A/B: traffic 2-5 ms, uptown,
+  islands and the outer city 2-3 ms each, rain 0.5 ms).
+
+### Review, second round (December 14)
+- [x] Reference check: contact sheets in out/shots/compare put the Blender
+  renders next to the in-game pilot (front, profile, back, face, street) and
+  Sable (prow, stern, side, canopy). Same silhouettes, emblem, forearm
+  spikes, fins, slit headlights, underglow, rear ring and canopy.
+- [x] Realism: no dot screens, hatching, doubled plates, comic bursts, speed
+  slashes or printed afterimage of the pilot; lamp halos are smooth.
+- [x] Race removal: nothing of the race, board or signup reaches the build
+  (signup is off at build time); the modules remain only for swing's unused
+  worker and its tests.
+- [x] Devices on the live site: touch, rotation, menu and a simulated
+  standard controller pass.
+- [x] Memory: seven laps of the islands plus summon and drive; heap stays
+  369-400 MB, geometries, textures and programs flat, no page errors.
 - Startup is about 49 s locally (52 s live), up from 40 s, mostly from
   building the restored outer city.
 - Verified: 184 unit tests; the full Chrome suite locally and against the live
