@@ -21,8 +21,9 @@ vec3 air(vec3 rgb, vec3 worldPoint){
   // step flatter and a step deeper in the air than the row in front.
   // The step is taken on the map, so a tower is one flat from its foot
   // to its crown. A share of the lit windows stays as sparkle.
+  // Every row keeps its windows and relief at any distance: no painted flats.
   float shelfB = 0.;
-  if(mist.x>.001){
+  if(false){
     float planB = length(worldPoint.xz-cameraPosition.xz);
     float rowB = log2(max(planB,1.)/mix(100.,190.,deckB))*1.5;
     float backB = floor(rowB);
@@ -58,7 +59,9 @@ vec3 air(vec3 rgb, vec3 worldPoint){
   float columnB = max(0.,reachB-4.5)*(1.-.475*smoothstep(.41,1.,-rayB.y));
   float distanceB = columnB*(1.-towerB*(.41+.24*diveB));
   float horizonB = smoothstep(42.,510.,reachB);
-  float depthB=distanceB*(.00357+lowerB*.00228+sunsetB*.00104+.0021*night)/(1.+distanceB*.00129);
+  // A light, clear night air: distant blocks keep their detail and colour,
+  // and only the far horizon takes on the red of the sky.
+  float depthB=distanceB*(.00125+lowerB*.0009+sunsetB*.0004)/(1.+distanceB*.0017);
   float hazeB = 1.-exp(-depthB*(1.-.235*towerB));
   hazeB = 1.-(1.-hazeB)*(1.-.55*mist.x*shelfB*sqrt(shelfB));
   float acrossB=smoothstep(-.46,.64,rayB.x);
@@ -92,7 +95,7 @@ vec3 air(vec3 rgb, vec3 worldPoint){
   // Seen from above, the streets sink into a flat mist of rose and
   // blue and only the roofs and upper stories stay drawn.
   float dropB = max(0.,cameraPosition.y-worldPoint.y);
-  float sunkB = mist.x*.7*(1.-exp(-dropB*.011))*exp(-max(0.,worldPoint.y+21.)*.029);
+  float sunkB = mist.x*.25*(1.-exp(-dropB*.006))*exp(-max(0.,worldPoint.y+21.)*.029);
   vec3 mistB = mix(mix(vec3(.37,.41,.80),vec3(.72,.42,.64),forwardB),vec3(.2,.02,.07),night);
   washedB = mix(washedB,mistB,sunkB*(1.-min(1.,preserveB+.5*glimmerB)));
   // Against the light each row of buildings is a paler, flatter shape

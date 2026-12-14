@@ -42,13 +42,17 @@ function overWater(x,z){
   return z> -662 && z< -135 && Math.abs(x)<estuaryEnd
 }
 
+// Beyond the east island the detailed outskirts reach further.
+export const eastReach=2850+943
 function unbuilt(x,z){
   const u=Math.abs(x)
+  if(z>=-135&&x>0&&z<2000)return x>eastReach
   if(z>=-135){
     return u>2545 || z>2920 ||
       Math.hypot(Math.max(0,u-984),Math.max(0,z-1256))>1765
   }
-  if(z<=-662)return u<2290?z< -3050:u<3640?z< -1790:true
+  // Detailed blocks fill the north bank up to about two kilometres out.
+  if(z<=-662)return u<2290?z< -3050&&z< -2040:u<3640?z< -1790:true
   return false
 }
 

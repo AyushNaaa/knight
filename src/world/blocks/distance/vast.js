@@ -144,10 +144,17 @@ function mainland(ctx,skyline){
     indices.push(i,i+1,i+2,i+2,i+3,i)
   }
   for(const dir of [-1,1]){
-    strip(dir*1810,dir*8500,-135,2790)
+    // The east island and its moat take the near part of the east shore.
+    if(dir>0){
+      strip(2377,8500,-135,1475)
+      strip(1810,8500,1475,2790)
+      quay(2377,estuaryEnd,-135)
+    }else{
+      strip(-1810,-8500,-135,2790)
+      quay(-1810,-estuaryEnd,-135)
+    }
     strip(dir*2060,dir*8500,-2780,-662)
     strip(dir*estuaryEnd,dir*8500,-662,-135)
-    quay(dir*1810,dir*estuaryEnd,-135)
     quay(dir*2060,dir*estuaryEnd,-662)
   }
   strip(-8500,8500,2790,8500)

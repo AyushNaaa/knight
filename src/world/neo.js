@@ -268,21 +268,36 @@ void main(){
 const shaftVertex = /* glsl */`
 attribute float tone;
 varying vec2 vUv;
-varying float warm;
+varying float warm, near;
 void main(){
   vUv=uv;
   warm=tone;
-  vec3 p=position;
-  p.y*=mix(.03,1.,uv.x);
-  gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(p,1.);
+  // A true cylindrical billboard: each point of the beam turns its width
+  // toward the eye, so no part of a long shaft is ever seen edge-on.
+  vec3 base=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz;
+  vec3 axis=mat3(modelMatrix)*instanceMatrix[0].xyz;
+  float width=length(instanceMatrix[1].xyz);
+  vec3 P=base+axis*position.x;
+  vec3 V=cameraPosition-P;
+  vec3 side=cross(normalize(axis),V);
+  float s=length(side);
+  side/=max(s,1e-4);
+  float facing=s/max(length(V),1e-4);
+  float span=width*mix(.03,1.,uv.x);
+  vec3 w=P+side*position.y*span;
+  // Fade wherever the beam is only a few pixels across (about 720 lines tall).
+  float pixels=span/max(length(V),1.)*projectionMatrix[1][1]*360.;
+  near=(1.-smoothstep(380.,720.,length(V)))*smoothstep(.1,.32,facing)*smoothstep(5.,16.,pixels);
+  gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
 }`
 
 const shaftFragment = /* glsl */`
 varying vec2 vUv;
-varying float warm;
+varying float warm, near;
 void main(){
   float across=1.-abs(vUv.y-.5)*2.;
-  float a=across*across*pow(1.-vUv.x,1.5)*.11;
+  float a=across*across*pow(1.-vUv.x,1.5)*.11*near;
+  if(a<.0015) discard;
   vec3 c=warm>.5?vec3(1.,.78,.84):vec3(1.,.096,.14);
   gl_FragColor=vec4(c*a,clamp(a,0.,1.));
 }`
@@ -455,7 +470,9 @@ export function neo(ctx, game, props) {
   // turn about their own axis to face the camera, so no rim is ever drawn.
   const shaftGeo = new T.PlaneGeometry(1, 1)
   shaftGeo.translate(.5, 0, 0)
-  const shaftMat = beam(new T.ShaderMaterial({name:'Searchlight', side:T.DoubleSide,
+  // Plain additive light: the renderer's shaft blending marks alpha, and
+  // its ray pass then rules dashed lines along long thin beams.
+  const shaftMat = glow(new T.ShaderMaterial({name:'Searchlight', side:T.DoubleSide,
     vertexShader:shaftVertex, fragmentShader:shaftFragment}))
   const origins = []
   for (let tries=0; tries<740 && origins.length<14; tries++) {
@@ -481,7 +498,7 @@ export function neo(ctx, game, props) {
     wait:0,yaw:0,ready:false,color:new T.Color(.27,.08+i*.023,.16)}))
   const patrols=[fleet(props.Drone,droneMat,drones.length,'Patrol'),
     fleet(props.DroneLow,droneMat,drones.length,'Patrol distant')]
-  const scans = new T.InstancedMesh(shaftGeo, beam(new T.ShaderMaterial({name:'Scan beam', side:T.DoubleSide,
+  const scans = new T.InstancedMesh(shaftGeo, glow(new T.ShaderMaterial({name:'Scan beam', side:T.DoubleSide,
     vertexShader:shaftVertex, fragmentShader:shaftFragment.replace('*.11;', '*.2;')})), drones.length)
   scans.frustumCulled = false
   scans.instanceMatrix.setUsage(T.DynamicDrawUsage)

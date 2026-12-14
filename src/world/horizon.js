@@ -124,6 +124,6 @@ export function horizon(ctx,props){
     })
   }
   instances('Observatory',lanterns,1500)
-  instances('Basalt',rocks,2550)
-  ctx.horizon={lanterns,headlands:rocks.length}
+  // The outer city stands where the basalt headlands used to.
+  ctx.horizon={lanterns,headlands:0}
 }
