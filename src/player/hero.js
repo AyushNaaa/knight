@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { skyGLSL } from '../render/common.js'
+import { glowBlend } from '../world/life.js'
 
 // The suit: a procedural figure in matte black with a red chevron, white
 // eye slits, light-lined gauntlets, jet boots and membrane wings that open
@@ -35,12 +36,12 @@ void main(){
   float key=smoothstep(.0,.06,ndl)*.55+smoothstep(.5,.56,ndl)*.45;
   float rim=pow(1.-clamp(dot(eye,N),0.,1.),2.6);
   vec3 h=normalize(uKeyDir+eye);
-  float spec=smoothstep(.9,.93,dot(N,h))*uGloss;
+  float spec=smoothstep(.965,.98,dot(N,h))*uGloss;
   // A cold sheen from the sky above, like rubber under a street lamp.
   float top=smoothstep(.55,.95,N.y);
   vec3 col=uColor*(.25+key*.9)*vec3(1.,.35,.3);
   col+=vec3(1.,.14,.06)*key*rim*1.4;
-  col+=vec3(1.,.25,.15)*spec*.9;
+  col+=vec3(1.,.3,.2)*spec*.45;
   col+=vec3(.22,.25,.4)*top*.06*uGloss;
   col+=skyColor(normalize(vec3(-eye.x,.08,-eye.z)))*rim*.18;
   col+=uEmit*(1.+.25*sin(uTime*6.+uPulse));
@@ -58,12 +59,12 @@ void main(){
   vec3 N=normalize(vN);
   float back=pow(clamp(dot(-eye,uMoonDir)*.5+.5,0.,1.),2.);
   // Thin membrane: lit through from behind by the red sky.
-  vec3 col=vec3(.012,.008,.014)+vec3(.55,.04,.02)*back*.35;
-  col+=vec3(1.,.12,.05)*smoothstep(.0,.06,dot(N,uKeyDir)*sign(dot(N,eye)))*.06;
+  float fres=pow(1.-abs(dot(eye,N)),3.);
+  vec3 col=vec3(.006,.004,.008)+vec3(.5,.03,.015)*back*.06+vec3(.6,.06,.03)*fres*.12;
   // Ribs and the glowing trailing edge.
-  float rib=smoothstep(.04,0.,abs(fract(vUv.x*4.)-.5)-.44);
-  float edge=smoothstep(.08,0.,vUv.y);
-  col+=vec3(1.,.1,.04)*(edge*2.2+rib*.12)*uOpen;
+  float rib=smoothstep(.05,0.,abs(fract(vUv.x*4.)-.5)-.45);
+  float edge=smoothstep(.05,0.,vUv.y);
+  col+=vec3(1.,.12,.04)*(edge*2.6+rib*.05)*uOpen;
   gl_FragColor=vec4(col,0.);
 }`
 
@@ -145,7 +146,7 @@ export function createHero(shared) {
   const body = new T.Group()
   root.add(body)
   const black = suit(shared, [.022, .021, .028], [0, 0, 0], 1)
-  const plate = suit(shared, [.04, .036, .045], [0, 0, 0], 1.3)
+  const plate = suit(shared, [.03, .028, .036], [0, 0, 0], 1.1)
   const red = suit(shared, [.2, .01, .01], [2.6, .12, .05], 0, 0)
   const white = suit(shared, [1, 1, 1], [3.2, 3, 2.8], 0)
   const jet = suit(shared, [.1, .02, .02], [1.6, .18, .06], 0, 1.3)
@@ -209,7 +210,7 @@ export function createHero(shared) {
     const p = boot.geometry.attributes.position
     for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getY(i) > 0) p.setY(i, p.getY(i) - .05)
     boot.geometry.computeVertexNormals()
-    add(J['an' + side], new T.BoxGeometry(.085, .012, .25), red, 0, -.088, .05)
+    add(J['an' + side], new T.BoxGeometry(.09, .006, .03), red, 0, -.088, .17)
     add(J['an' + side], new T.CylinderGeometry(.028, .034, .03, 10), jet, 0, -.07, -.075).rotation.x = Math.PI / 2
   }
 
@@ -238,8 +239,7 @@ export function createHero(shared) {
   })
 
   // Boost flames.
-  const flameMat = new T.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+  const flameMat = glowBlend(new T.ShaderMaterial({
     uniforms: { uTime: shared.uTime, uPower: { value: 0 } },
     vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: `uniform float uTime; uniform float uPower; varying vec2 vUv;
@@ -247,7 +247,7 @@ export function createHero(shared) {
         float flick=.75+.25*sin(uTime*60.+t*20.);
         vec3 c=mix(vec3(1.2,1.6,2.4),vec3(2.2,.3,.1),smoothstep(.1,.7,t))*core*flick*uPower*2.;
         gl_FragColor=vec4(c,0.); }`
-  })
+  }))
   const flames = ['L', 'R'].map(side => {
     const g = new T.ConeGeometry(.045, .6, 10, 1, true)
     g.translate(0, -.3, 0)

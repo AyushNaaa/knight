@@ -53,7 +53,7 @@ void main(){
   vec3 c=texture2D(tSrc,vUv+vec2(-o.x,0.)).rgb+texture2D(tSrc,vUv+vec2(o.x,0.)).rgb+
     texture2D(tSrc,vUv+vec2(0.,-o.y)).rgb+texture2D(tSrc,vUv+vec2(0.,o.y)).rgb;
   c=c*.25;
-  gl_FragColor=vec4(texture2D(tBase,vUv).rgb+c*.7,1.);
+  gl_FragColor=vec4(texture2D(tBase,vUv).rgb+c*.6,1.);
 }`
 
 const finishFrag = /* glsl */`
@@ -215,7 +215,8 @@ void main(){
   col+=arris*vec3(.5,.06,.03)*.4*smoothstep(.1,.5,y)*open;
 
   // Bloom, printed through a screen where it thins out.
-  vec3 glow=texture2D(tBloom,p).rgb;
+  // Glare stays off the figure: it is drawn in ink, not lit by the street.
+  vec3 glow=texture2D(tBloom,p).rgb*(1.-.85*figure);
   float halo=gray(glow);
   vec2 g=mat2(.7071,.7071,-.7071,.7071)*gl_FragCoord.xy*clamp(900.*px.y,.7,1.4)*.21;
   float screen=length(fract(g)-.5);
@@ -259,7 +260,7 @@ export function createStage(canvas, shared) {
   const LEVELS = 6
 
   const down = new T.ShaderMaterial({ vertexShader: quadVert, fragmentShader: downFrag, depthTest: false, depthWrite: false,
-    uniforms: { tSrc: { value: null }, texel: { value: new T.Vector2() }, threshold: { value: 1.4 }, prefilter: { value: 0 } } })
+    uniforms: { tSrc: { value: null }, texel: { value: new T.Vector2() }, threshold: { value: 1.7 }, prefilter: { value: 0 } } })
   const up = new T.ShaderMaterial({ vertexShader: quadVert, fragmentShader: upFrag, depthTest: false, depthWrite: false,
     uniforms: { tSrc: { value: null }, tBase: { value: null }, texel: { value: new T.Vector2() }, spread: { value: 1 } } })
   const finish = new T.ShaderMaterial({

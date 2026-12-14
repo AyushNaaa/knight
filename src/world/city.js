@@ -65,10 +65,22 @@ export function buildCity(seed = 7) {
   }
   const far = new Builder()
 
+  // A coarse height map (8 m cells) for line-of-sight questions.
+  const HM = 8, HN = Math.ceil((LIMIT * 2 + 200) / HM), heights = new Float32Array(HN * HN)
+  const hcell = v => Math.max(0, Math.min(HN - 1, Math.floor((v + LIMIT + 100) / HM)))
+  function stamp(x, z, w, d, yaw, top) {
+    const r = Math.abs(Math.cos(yaw)) * w / 2 + Math.abs(Math.sin(yaw)) * d / 2
+    const q = Math.abs(Math.sin(yaw)) * w / 2 + Math.abs(Math.cos(yaw)) * d / 2
+    for (let j = hcell(z - q); j <= hcell(z + q); j++) for (let i = hcell(x - r); i <= hcell(x + r); i++)
+      heights[j * HN + i] = Math.max(heights[j * HN + i], top)
+  }
+  const heightAt = (x, z) => heights[hcell(z) * HN + hcell(x)]
+
   function solid(x, y0, z, w, h, d, yaw, tag, grip = true, extra) {
     const s = { x, y: y0 + h / 2, z, w, h, d, yaw, tag, grip }
     if (extra) Object.assign(s, extra)
     shapes.push(s)
+    if (tag === 'building') stamp(x, z, w, d, yaw, y0 + h)
     return s
   }
   function round(x, y0, z, r, h, tag, grip = true) {
@@ -650,14 +662,34 @@ export function buildCity(seed = 7) {
   for (const [key, b] of chunks) if (b.count) groups.push({ key, geometry: b.geometry() })
   groups.push({ key: 'far', geometry: far.geometry() })
 
-  // Spawn on a rooftop near the spire with a view of it.
-  let candidates = roofs.filter(r => r.pad && !r.yaw && r.y > 170 && r.y < 340 && r.w > 18 && r.d > 18)
-  if (!candidates.length) candidates = roofs.filter(r => !r.ledge && !r.bridge && !r.spire && r.y > 150 && r.y < 360 && r.w > 18 && r.d > 18)
+  // Spawn on a high deck with open air ahead and a clear view of the spire.
+  let candidates = roofs.filter(r => r.pad && !r.yaw && r.y > 170 && r.y < 360 && r.w > 18 && r.d > 18)
+  if (!candidates.length) candidates = roofs.filter(r => !r.ledge && !r.bridge && !r.spire && r.y > 150 && r.y < 380 && r.w > 18 && r.d > 18)
+  const spireH = spireTop ? spireTop.top : 500
+  function vista(r) {
+    const dx = SPIRE.x - r.x, dz = SPIRE.z - r.z, dist = Math.hypot(dx, dz)
+    if (dist < 160 || dist > 520) return -1
+    let blocked = 0
+    for (let k = 1; k < 40; k++) {
+      const u = k / 40
+      const x = r.x + dx * u, z = r.z + dz * u
+      if (Math.hypot(x - SPIRE.x, z - SPIRE.z) < 60) break
+      const sight = r.y + 2 + (spireH * .75 - r.y) * u
+      if (heightAt(x, z) > sight) blocked++
+    }
+    // Room to fall: nothing near roof height in the first 90 m ahead.
+    let room = 0
+    for (let k = 1; k <= 12; k++) {
+      const u = (Math.min(r.w, r.d) / 2 + 2 + k * 7.5) / dist
+      if (heightAt(r.x + dx * u, r.z + dz * u) < r.y - 25) room++
+    }
+    return room * 3 - blocked * 5 + r.y * .02 - Math.abs(dist - 300) * .01
+  }
   let spawn = candidates[0] || roofs.filter(r => !r.spire && r.y < 400).sort((a, b) => b.y - a.y)[0]
-  let best = Infinity
+  let best = -Infinity
   for (const r of candidates) {
-    const dd = Math.abs(Math.hypot(r.x - SPIRE.x, r.z - SPIRE.z) - 260)
-    if (dd < best) { best = dd; spawn = r }
+    const score = vista(r)
+    if (score > best) { best = score; spawn = r }
   }
   const sdx = SPIRE.x - spawn.x, sdz = SPIRE.z - spawn.z
   // Stand near the edge that faces the spire, clear of anything mid-roof.

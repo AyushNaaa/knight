@@ -42,7 +42,7 @@ const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
 // Drag is quadratic, so a dive pulled into a glide comes out fast and
 // bleeds back toward a cruise. Jet boost: two charges, restored by any
 // footing, a wall or a caught line.
-const GLIDE = {drag:.0021, base:1, turn:1.5, turnGain:.026, stall:[10,16], min:7, max:110, efficiency:.95}
+const GLIDE = {drag:.0016, base:.6, turn:1.6, turnGain:.028, stall:[10,16], min:7, max:110, efficiency:.95, open:23}
 const BOOST = {charges:2, push:21, lift:12, ground:27, cool:.35}
 
 export function createMotor(ctx) {
@@ -579,7 +579,8 @@ export function createMotor(ctx) {
   // and drag settle the speed along it.
   function glideFly(dt,input,pitch) {
     if (action.mode !== 'air') mode('air')
-    if (!action.glide) action.glideAge = 0
+    const opening = !action.glide
+    if (opening) action.glideAge = 0
     action.glide = true
     action.glideAge += dt
     action.hang = 0
@@ -588,6 +589,12 @@ export function createMotor(ctx) {
     let speed = Math.max(speed0,6)
     if (speed0 > .1) gdir.copy(v).divideScalar(speed0)
     else gdir.copy(heading)
+    // Opening the wings bites the air: a slow fall becomes flight at once.
+    if (opening && speed < GLIDE.open) {
+      speed = GLIDE.open
+      gdir.y = Math.max(gdir.y,-.35)
+      gdir.addScaledVector(heading,.6).normalize()
+    }
     const stall = 1-MathUtils.smoothstep(speed,GLIDE.stall[0],GLIDE.stall[1])
     let nose = clamp(pitch*1.05-.04,-.55,1.25)
     nose = MathUtils.lerp(nose,Math.max(nose,.75),stall)

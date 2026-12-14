@@ -173,8 +173,9 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
   }
 
   let hudTime = 0
+  const debug = { freeze: false }
   function frame(dt) {
-    if (!paused) {
+    if (!paused && !debug.freeze) {
       if (hold > 0) { hold -= dt; dt = 0 }
       acc += dt
       let steps = 0
@@ -189,6 +190,7 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     stage.finish.paused.value += ((paused && started ? 1 : 0) - stage.finish.paused.value) * Math.min(1, dt * 8)
     placeMarks()
     extras.world?.update?.(t, dt, camera, motor)
+    extras.race?.draw?.(camera)
     stage.render()
     hudTime += dt
     if (hudTime > 1 / 30) {
@@ -249,5 +251,5 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     lens.update(0, {}, hero.root.position, null)
   }
 
-  return { start, frame, commands, quality, motor, lens, hero, hud, style, spawnAt, get t() { return t }, get paused() { return paused }, setPaused }
+  return { start, frame, commands, quality, motor, lens, hero, hud, style, spawnAt, debug, get t() { return t }, get paused() { return paused }, setPaused }
 }

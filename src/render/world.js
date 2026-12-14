@@ -44,12 +44,12 @@ float gray(vec3 c){return dot(c,vec3(.299,.587,.114));}
 
 // The lamp in one room: mostly amber, some cool white, a few neon tints.
 vec3 roomLamp(float h){
-  if(h<.55) return vec3(1.,.58,.28);
-  if(h<.72) return vec3(.8,.82,.9);
-  if(h<.78) return vec3(.3,.8,1.);
-  if(h<.88) return vec3(1.,.2,.1);
-  if(h<.92) return vec3(1.,.3,.65);
-  return vec3(1.,.78,.5);
+  if(h<.6) return vec3(1.,.6,.3);
+  if(h<.8) return vec3(.85,.8,.78);
+  if(h<.84) return vec3(.35,.8,1.);
+  if(h<.92) return vec3(1.,.25,.12);
+  if(h<.94) return vec3(1.,.35,.65);
+  return vec3(1.,.75,.48);
 }
 
 vec3 streetLight(vec3 p){
@@ -215,7 +215,7 @@ void main(){
   // Contact shading at the base of every wall.
   float ao=mix(.45,1.,smoothstep(0.,7.,p.y));
 
-  vec3 lit=base*(fill+keyColor*key*.9)*ao+base*street*2.2+rimColor*rim*(.3+.7*band);
+  vec3 lit=base*(fill+keyColor*key*.62)*ao+base*street*2.2+rimColor*rim*(.3+.7*band);
 
   if(kind==0||kind==7){
     float glass;

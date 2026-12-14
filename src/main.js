@@ -6,6 +6,10 @@ import { worldMaterial, streetLightMap } from './render/world.js'
 import { buildCity } from './world/city.js'
 import { createGame } from './game/play.js'
 import { createInput } from './game/input.js'
+import { createSound } from './audio/sound.js'
+import { createLife } from './world/life.js'
+import { createRace } from './game/race.js'
+import { createShards } from './game/shards.js'
 
 const canvas = document.getElementById('scene')
 const loading = document.getElementById('loading')
@@ -50,7 +54,11 @@ async function boot() {
 
   const handlers = {}
   const input = createInput(canvas, handlers)
-  const game = createGame({ stage, city, shared, input, canvas })
+  const sound = createSound()
+  const life = createLife(stage.scene, city, shared)
+  const race = createRace(stage.scene, city, shared, sound)
+  const shards = createShards(stage.scene, city, shared, sound)
+  const game = createGame({ stage, city, shared, input, canvas, sound, extras: { race, shards, world: life } })
   Object.assign(handlers, game.commands)
 
   function fit() {
@@ -66,11 +74,31 @@ async function boot() {
   loading.classList.add('done')
   game.start()
 
-  let last = performance.now()
+  // Dynamic resolution: step down fast when frames run long, creep back up
+  // after a stretch at full rate. MSAA goes first on a struggling GPU.
+  const q = game.quality
+  const maxScale = Math.min(1.25, devicePixelRatio || 1)
+  let last = performance.now(), ema = 16.7, calm = 0, settle = 3
+  function govern(ms, dt) {
+    if (document.hidden || ms > 120) return
+    ema += (ms - ema) * .06
+    settle -= dt
+    if (settle > 0 || game.paused) return
+    if (ema > 21.5) {
+      if (q.msaa > 0) q.msaa = 0
+      else q.scale = Math.max(.5, q.scale - .1)
+      fit(); settle = 2.5; calm = 0
+    } else if (ema < 17.6) {
+      calm += dt
+      if (calm > 8 && q.scale < maxScale - .01) { q.scale = Math.min(maxScale, q.scale + .1); fit(); settle = 3; calm = 0 }
+    } else calm = 0
+  }
   function loop(now) {
-    const dt = Math.min(.1, (now - last) / 1000)
+    const ms = now - last
+    const dt = Math.min(.1, ms / 1000)
     last = now
     game.frame(dt, now / 1000)
+    govern(ms, dt)
     requestAnimationFrame(loop)
   }
   requestAnimationFrame(loop)

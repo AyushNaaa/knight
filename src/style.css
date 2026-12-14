@@ -69,3 +69,15 @@ html, body { margin: 0; height: 100%; background: #0b0204; color: var(--pale); o
 .card .fine { max-width: 520px; font-size: 12px; color: #8f7470; margin-top: 14px; }
 .card .fine a { color: #c98a80; }
 @media (max-width: 720px) { .card td.pad { display: none; } .speed b { font-size: 40px; } .call { font-size: 20px; } }
+.gate-arrow { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .2s; }
+.gate-arrow.on { opacity: 1; }
+.gate-arrow i { position: absolute; left: -14px; top: -10px; width: 28px; height: 20px; background: #ff2a14;
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 25% 50%); filter: drop-shadow(0 0 6px #ff2a14); }
+.gate-arrow span { position: absolute; left: -30px; top: 14px; width: 60px; text-align: center; font-family: 'Chakra Petch', sans-serif;
+  font-size: 12px; letter-spacing: .1em; color: #ffd0c4; text-shadow: 1px 1px 0 #000; }
+.results { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); text-align: center; font-family: 'Chakra Petch', sans-serif;
+  background: rgba(8,1,3,.72); border-top: 3px solid #ff2a14; padding: 18px 40px 16px; animation: pop .3s cubic-bezier(.2,1.6,.4,1) both; }
+.results b { display: block; letter-spacing: .4em; font-size: 13px; color: #ff6a4d; }
+.results strong { display: block; font-size: 56px; color: var(--pale); text-shadow: 3px 3px 0 #000, 0 0 24px rgba(255,42,20,.6); }
+.results span { display: block; font-size: 15px; color: #ffb199; letter-spacing: .1em; }
+.results em { display: block; margin-top: 10px; font-style: normal; font-size: 12px; color: #a98a84; letter-spacing: .2em; }
