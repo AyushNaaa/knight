@@ -31,7 +31,9 @@ export function makeStage(canvas,{sky,art={},low=false,quality=createQuality({ti
   const scene=new T.Scene(),ticks=[],shapes=[]
   const u={time:prop(0),night:prop(0),sun:prop(new T.Vector3(.26,.225,-.94).normalize()),
     focus:prop(4.65),wind:prop(.55),lit:prop(1),paint:prop(1),sunRay:prop(new T.Vector3()),
-    dusk:prop(0),vision:prop(0),weave:prop(swatches())}
+    dusk:prop(0),vision:prop(0),weave:prop(swatches()),
+    // Rain: on or off, and the catchment heights the drops land on.
+    rain:prop(0),rainOrigin:prop(new T.Vector2()),rainHeights:prop(null)}
   // Individual instances share one draw. Reject those outside the camera
   // before uploading their transforms, leaving a margin for animated parts.
   const view=new T.Frustum(),clip=new T.Matrix4(),bound=new T.Sphere()

@@ -664,6 +664,8 @@ export function neo(ctx, game, props) {
     }
     scans.instanceMatrix.needsUpdate = true
 
+    // The far curtain of rain follows the weather setting.
+    rain.visible = (u.rain?.value ?? 1) > .5
     rainMat.uniforms.eye.value.copy(camera.position)
   })
   const report = {lanes:used.length, candidates:lanes.reduce((n,pool)=>n+pool.length,0), cars:cars.length, dragons, ships, beams:beams.length}

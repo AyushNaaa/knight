@@ -5,7 +5,9 @@ import {shadowCode} from './shadows.js'
 import {paper} from './paper.js'
 import {frameBlock} from './frame.js'
 import vert from './wash.vert?raw'
-import frag from './wash.frag?raw'
+import wash from './wash.frag?raw'
+import {wetGround} from '../world/weather.js'
+const frag=wash.replace('/* rain */',()=>wetGround)
 
 export function paintStudio(ctx) {
   const u=ctx.u

@@ -6,6 +6,7 @@ import { motion, trail } from './currents.js'
 import { reflection } from './reflection.js'
 import { harbor } from './harbor.js'
 import { cutwater, quay, ripples, strokes } from './water.js'
+import { wetWater } from '../weather.js'
 
 const vertexShader = /*glsl*/`
 varying vec3 water;
@@ -20,9 +21,10 @@ void main() {
 const fragmentShader = /*glsl*/`
 varying vec3 water;
 varying vec4 lens;
-uniform float night, time, paint;
+uniform float night, time, paint, rain;
 uniform vec3 sun;
-uniform sampler2D mirror, tide, harbor, chart;
+uniform sampler2D mirror, tide, harbor, chart, rainHeights;
+uniform vec2 rainOrigin;
 uniform vec4 boats[ROUTES];
 uniform vec3 buoys[MARKERS];
 ${aerial}
@@ -203,6 +205,10 @@ void main() {
     c+=silver*(tideLight*(.12+.15*salt)+vec3(.203,.173,.148)*stroke)*(.35+.65*day);
     float glimmer=banks.b*soft(coast.x*.021)+banks.a*soft(coast.y*.021);
     c+=vec3(.964,.491,.15)*glimmer*max(.04,.37+stroke)*(.75+.63*night)*(1.-haze);
+  }
+  {
+    vec3 site=water;
+    ${wetWater}
   }
   gl_FragColor=vec4(max(c,vec3(.002)),1.);
 }

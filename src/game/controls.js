@@ -46,7 +46,7 @@ export function controls(canvas, config) {
   function on(target, type, fn, options) {
     target.addEventListener(type, fn, { signal:abort.signal, ...options })
   }
-  const state = { paused:false, sound:false, music:false, night:false, hide:false, boundary:false, summit:false,
+  const state = { paused:false, sound:false, music:false, rain:false, night:false, hide:false, boundary:false, summit:false,
     map:false, quality:'auto' }
   // The saved settings, so the first frame does not announce them.
   state.sound = !!config.sound?.effects

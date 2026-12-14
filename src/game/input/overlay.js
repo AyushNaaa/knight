@@ -92,6 +92,7 @@ function markup() {
           ${config('map','City map','map','Tab')}
           ${config('toggleEffects','Sound on','sound')}
           ${config('toggleMusic','Music on','music')}
+          ${config('toggleRain','Rain on','rain')}
           ${config('reset','Restart','reset','R')}
           ${config('quality','Auto graphics','gauge')}
           ${config('fullscreen','Fullscreen','full')}
@@ -206,6 +207,7 @@ export function overlay(on, state, invoke) {
     const {sound,music} = state
     option('toggleEffects',sound,sound?'Sound on':'Sound off',sound?'sound':'muted')
     option('toggleMusic',music,music?'Music on':'Music off',music?'music':'quiet')
+    option('toggleRain',state.rain,state.rain?'Rain on':'Rain off',state.rain?'rain':'dry')
     // Auto picks the level from frame times. High and Low hold it.
     grade.textContent = state.quality[0].toUpperCase()+state.quality.slice(1)+' graphics'
     if (fade && (state.boundary || state.paused || state.hide)) {

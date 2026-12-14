@@ -1,4 +1,6 @@
-uniform float time, wind, paint, night, coverage, cutoff;
+uniform float time, wind, paint, night, coverage, cutoff, rain;
+uniform sampler2D rainHeights;
+uniform vec2 rainOrigin;
 uniform vec3 sun;
 uniform vec4 tone, grade;
 uniform sampler2D strokeSheet;
@@ -286,6 +288,10 @@ void main(){
   lit=mix(raw,lit,paint);
   lit*=grip;
   lit=mix(lit,base*max(1.,glow),clamp(glow,0.,1.));
+  {
+    vec3 site=p;
+    /* rain */
+  }
   /* finish */
   // A cool shadow on the masonry picks up the same copper as the
   // high windows on the opposite side of the avenue.

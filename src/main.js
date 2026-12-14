@@ -9,6 +9,7 @@ import {controls} from './game/controls.js'
 import {createSound} from './sound.js'
 import {suitSounds} from './sound/gear.js'
 import {neo,loadProps} from './world/neo.js'
+import {weather} from './world/weather.js'
 import {wilds} from './world/wilds.js'
 import {study} from './study.js'
 import {playStats} from './game/stats.js'
@@ -95,6 +96,7 @@ function realtime(ctx,game){
     toggleSound(){sound.toggle();sync()},
     toggleEffects(){sound.set('effects',!sound.effects);sync()},
     toggleMusic(){sound.set('music',!sound.music);sync()},
+    toggleRain(){ctx.weather.setting.toggle();sync()},
     map(){
       if(!state.map){
         fromPlay=!state.paused
@@ -126,7 +128,7 @@ function realtime(ctx,game){
     sync()
   }
   function sync(){
-    ui.sync({...state,sound:sound.effects,music:sound.music,
+    ui.sync({...state,sound:sound.effects,music:sound.music,rain:ctx.weather.setting.enabled,
       boundary:game.motor.action.boundary,quality:quality.mode})
     nav.update(true)
     engine(car,state.paused)
@@ -227,6 +229,8 @@ async function start(){
   let ctx
   try{
     ctx=makeStage(canvas,{sky,art,low,quality})
+    // Rain must exist before the city's materials compile: they read it.
+    ctx.weather=weather(ctx)
   }finally{
     // Tally the visit with its GPU family, or with none when WebGL 2 is missing.
     report?.gpu(ctx?.renderer.getContext())
@@ -254,6 +258,7 @@ async function start(){
   const props=await propsLoading
   if(props)horizon(ctx,props)
   const game=play(ctx,asset)
+  ctx.weather.attach(game.motor.geo)
   if(props){
     neo(ctx,game,props)
     await Promise.all([wilds(ctx,game,props).ready,game.car.ready])
