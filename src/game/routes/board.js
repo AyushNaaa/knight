@@ -100,6 +100,8 @@ export function leaderboard() {
   // site without one hides it: a board out of reach is still offered, and
   // asked again at the next natural moment.
   function probe() {
+    // A static build (GitHub Pages) has no board: say so once and stop asking.
+    if (typeof __BOARD__ !== 'undefined' && !__BOARD__) return Promise.resolve(become('none') !== 'none')
     probing ??= call('/race/board?route='+version).then(({status:code,data})=>{
       probing = null
       return learn(code,data) !== 'none'

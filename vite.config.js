@@ -192,7 +192,7 @@ export default defineConfig(({command,mode})=>{
     envDir:false,
     publicDir:false,
     define:{
-      __SCENE_PARTS__:JSON.stringify(parts),__CAPTURE__:capture,__EDGE__:mode==='edge',
+      __SCENE_PARTS__:JSON.stringify(parts),__CAPTURE__:capture,__EDGE__:mode==='edge',__BOARD__:mode==='edge',
       // Where the game lives and what it is called, for the race's share card.
       __SITE__:JSON.stringify({origin:site.origin,title:site.title}),
       // Origin allowed to report play counts, e.g. https://example.com. Empty disables it.
