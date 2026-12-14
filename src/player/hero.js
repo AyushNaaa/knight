@@ -36,12 +36,12 @@ void main(){
   float key=smoothstep(.0,.06,ndl)*.55+smoothstep(.5,.56,ndl)*.45;
   float rim=pow(1.-clamp(dot(eye,N),0.,1.),4.);
   vec3 h=normalize(uKeyDir+eye);
-  float spec=smoothstep(.985,.995,dot(N,h))*uGloss;
+  float spec=pow(max(dot(N,h),0.),48.)*uGloss;
   // A cold sheen from the sky above, like rubber under a street lamp.
   float top=smoothstep(.55,.95,N.y);
   vec3 col=uColor*(.3+key*.6)*vec3(.8,.45,.45);
   col+=vec3(1.,.12,.05)*key*rim*.9;
-  col+=vec3(.8,.35,.3)*spec*.22;
+  col+=vec3(.7,.3,.28)*spec*.1;
   col+=vec3(.22,.25,.4)*top*.06*uGloss;
   col+=skyColor(normalize(vec3(-eye.x,.08,-eye.z)))*rim*.08;
   col+=uEmit*(1.+.25*sin(uTime*6.+uPulse));

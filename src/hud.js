@@ -47,9 +47,31 @@ export function createHud(root) {
     <div class="tag">NEO CITY // AFTER DARK</div>
     <p class="lede">Swing the canyons, glide the smog, burn the jets. Chain clean releases to build your style.</p>
     <table>${rows}</table>
+    <div class="settings">
+      <label>Look speed <input type="range" name="sens" min="0.3" max="2.5" step="0.05"></label>
+      <label><input type="checkbox" name="invert"> Invert look</label>
+      <label>Graphics <select name="quality"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+      <label><input type="checkbox" name="music"> Music</label>
+    </div>
     <button type="button" class="go">Click to play</button>
     <p class="fine">Best with a mouse or a gamepad. An original homage to neo-noir animation; movement physics adapted from the MIT-licensed <a href="https://github.com/earthtojake/swing" target="_blank" rel="noopener">swing</a>.</p>`
   const go = card.querySelector('.go')
+  // Settings, remembered in the browser.
+  const defaults = { sens: 1, invert: false, quality: 'auto', music: true }
+  let settings = { ...defaults }
+  try { settings = { ...defaults, ...JSON.parse(localStorage.getItem('vanta.settings') || '{}') } } catch {}
+  const listeners = []
+  const form = card.querySelector('.settings')
+  for (const el of form.querySelectorAll('input, select')) {
+    const name = el.name
+    if (el.type === 'checkbox') el.checked = !!settings[name]
+    else el.value = settings[name]
+    el.addEventListener('input', () => {
+      settings[name] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value
+      try { localStorage.setItem('vanta.settings', JSON.stringify(settings)) } catch {}
+      for (const fn of listeners) fn(name, settings[name], settings)
+    })
+  }
 
   let shown = []
   function call(text, kind = '') {
@@ -75,6 +97,8 @@ export function createHud(root) {
 
   return {
     card, go, call, hint, fmt,
+    get settings() { return settings },
+    onSetting(fn) { listeners.push(fn); fn(null, null, settings) },
     update({ kmh, altitude, boosts, boostMax, score, mult, chain, locked }) {
       speedNum.textContent = Math.round(kmh)
       speedBar.style.transform = `scaleX(${Math.min(1, kmh / 360)})`

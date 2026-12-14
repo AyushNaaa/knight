@@ -99,3 +99,8 @@ html, body { margin: 0; height: 100%; background: #0b0204; color: var(--pale); o
 body.touch .card td.pad, body.touch .card table { display: none; }
 body.touch .speed { bottom: auto; top: 18px; }
 body.touch .kit { bottom: auto; top: 54px; }
+.card .settings { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; margin: 0 0 16px; font-size: 14px; color: #d8bcb6; max-width: 640px; }
+.card .settings label { display: flex; align-items: center; gap: 8px; }
+.card .settings input[type=range] { width: 110px; accent-color: #ff2a14; }
+.card .settings input[type=checkbox] { accent-color: #ff2a14; }
+.card .settings select { background: #14050a; color: #f3e6e1; border: 1px solid rgba(255,60,40,.4); font: inherit; padding: 2px 4px; }

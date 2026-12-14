@@ -16,7 +16,7 @@ const ARP = [0, 1, 2, 1, 2, 0, 1, 2]
 const hz = m => 440 * Math.pow(2, (m - 69) / 12)
 
 export function createSound() {
-  let ctx = null, master, music, sfx, comp, noiseBuf, enabled = true, started = false
+  let ctx = null, master, music, sfx, comp, noiseBuf, enabled = true, started = false, musicOn = true
   let windNode, windFilter, windGain, rumbleGain, wingGain, wingLfoGain, cityGain, sirenTimer = 0
   let intensity = 0, targetIntensity = 0, nextTime = 0, step = 0, timer = null
   const layers = {}
@@ -31,7 +31,7 @@ export function createSound() {
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .2
     master = ctx.createGain(); master.gain.value = enabled ? .9 : 0
     master.connect(comp).connect(ctx.destination)
-    music = ctx.createGain(); music.gain.value = .5; music.connect(master)
+    music = ctx.createGain(); music.gain.value = musicOn ? .5 : 0; music.connect(master)
     sfx = ctx.createGain(); sfx.gain.value = .9; sfx.connect(master)
     // Two seconds of white noise, reused everywhere.
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
@@ -184,6 +184,10 @@ export function createSound() {
       return enabled
     },
     get enabled() { return enabled },
+    music(on) {
+      musicOn = on
+      if (music) music.gain.setTargetAtTime(on ? .5 : 0, ctx.currentTime, .3)
+    },
     update(dt, motor, lens) {
       if (!ctx || !started) return
       const a = motor.action, v = motor.velocity

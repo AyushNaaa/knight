@@ -35,7 +35,7 @@ export function createInput(canvas, handlers = {}) {
   let dx = 0, dy = 0, zoom = 0, locked = false, paused = false, lastGrip = false
   let pad = { x: 0, y: 0, dx: 0, dy: 0, zoom: 0, connected: false }
   let device = 'keys'
-  const sens = { x: .0026, y: .00225 }
+  const sens = { x: .0026, y: .00225, k: 1, invert: 1 }
 
   function command(name) { handlers[name]?.() }
 
@@ -92,8 +92,8 @@ export function createInput(canvas, handlers = {}) {
   addEventListener('mousemove', e => {
     if (!locked || paused) return
     if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return
-    dx -= e.movementX * sens.x
-    dy += e.movementY * sens.y
+    dx -= e.movementX * sens.x * sens.k
+    dy += e.movementY * sens.y * sens.k * sens.invert
   })
   canvas.addEventListener('wheel', e => {
     e.preventDefault()
@@ -170,6 +170,7 @@ export function createInput(canvas, handlers = {}) {
 
   return {
     read, look, clear, press,
+    configure({ sens: k = 1, invert = false } = {}) { sens.k = k; sens.invert = invert ? -1 : 1 },
     set paused(v) { paused = v; if (v) clear() },
     get locked() { return locked },
     get device() { return touch.active ? 'touch' : device },

@@ -78,12 +78,24 @@ async function boot() {
   // after a stretch at full rate. MSAA goes first on a struggling GPU.
   const q = game.quality
   const maxScale = Math.min(1.25, devicePixelRatio || 1)
+  // Settings from the pause card: look speed, invert, graphics and music.
+  let mode = 'auto'
+  const presets = { auto: [q.scale, q.msaa], high: [maxScale, 4], medium: [.85, 0], low: [.62, 0] }
+  game.hud.onSetting((name, value, all) => {
+    input.configure(all)
+    sound.music(all.music)
+    if (all.quality !== mode) {
+      mode = all.quality
+      if (presets[mode]) { [q.scale, q.msaa] = presets[mode]; q.msaa = Math.min(q.msaa, stage.maxSamples) }
+      fit()
+    }
+  })
   let last = performance.now(), ema = 16.7, calm = 0, settle = 3
   function govern(ms, dt) {
     if (document.hidden || ms > 120) return
     ema += (ms - ema) * .06
     settle -= dt
-    if (settle > 0 || game.paused) return
+    if (settle > 0 || game.paused || mode !== 'auto') return
     if (ema > 21.5) {
       if (q.msaa > 0) q.msaa = 0
       else q.scale = Math.max(.5, q.scale - .1)
