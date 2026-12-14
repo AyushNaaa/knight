@@ -201,6 +201,17 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     stage.finish.focus.value = lens.focus
     stage.finish.paused.value += ((paused && started ? 1 : 0) - stage.finish.paused.value) * Math.min(1, dt * 8)
     placeMarks()
+    // Opening shot: the camera swoops in from the skyline to the shoulder.
+    if (intro.t < intro.length) {
+      intro.t += dt
+      const k = Math.min(1, intro.t / intro.length)
+      const e = 1 - Math.pow(1 - k, 3)
+      intro.to.copy(camera.position)
+      intro.q2.copy(camera.quaternion)
+      camera.position.lerpVectors(intro.from, intro.to, e)
+      camera.quaternion.slerpQuaternions(intro.q1, intro.q2, e)
+      camera.updateMatrixWorld()
+    }
     extras.world?.update?.(t, dt, camera, motor)
     extras.race?.draw?.(camera)
     stage.render()
@@ -222,7 +233,19 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     sound?.pause(on)
   }
 
+  const intro = { t: 9, length: 2.6, from: new T.Vector3(), to: new T.Vector3(), q1: new T.Quaternion(), q2: new T.Quaternion() }
+  function startIntro() {
+    // From high over the canyon in front of the hero, looking back at them.
+    const p = motor.position
+    const ahead = new T.Vector3(Math.sin(motor.yaw), 0, Math.cos(motor.yaw))
+    intro.from.copy(p).addScaledVector(ahead, 70).add(new T.Vector3(25, 38, 0))
+    const look = new T.Matrix4().lookAt(intro.from, p.clone().add(new T.Vector3(0, 1.2, 0)), new T.Vector3(0, 1, 0))
+    intro.q1.setFromRotationMatrix(look)
+    intro.t = 0
+  }
+
   hud.go.addEventListener('click', () => {
+    if (!started) startIntro()
     started = true
     setPaused(false)
     input.lock()

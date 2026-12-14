@@ -112,13 +112,14 @@ export function createInput(canvas, handlers = {}) {
     pad.dx = -ux * 2.75 * Math.abs(ux)
     pad.dy = uy * 1.6 * Math.abs(uy)
     const b = i => !!g.buttons[i]?.pressed || (g.buttons[i]?.value ?? 0) > .4
-    const now = [b(0), b(7), b(1), b(6), b(2), b(4), b(5), b(9), b(8)]
+    const now = [b(0), b(7), b(1), b(6), b(2), b(4), b(5), b(9), b(8), b(3)]
     if (now.some(Boolean) || Math.hypot(ax, ay, ux, uy) > .2) device = 'pad'
     const names = ['jump', 'grip', 'dive', 'run', 'boost']
     names.forEach((n, i) => { if (now[i] !== padButtons[i]) held[n].set('pad', now[i]) })
     pad.zoom = (+now[5] - +now[6]) * 4
     if (now[7] && !padButtons[7]) command('pause')
     if (now[8] && !padButtons[8]) command('reset')
+    if (now[9] && !padButtons[9]) command('race')
     padButtons = now
   }
 

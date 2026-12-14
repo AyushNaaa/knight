@@ -7,30 +7,43 @@ import { glowBlend } from '../world/life.js'
 const GATES = 12, RADIUS = 9
 
 function course(city) {
-  // Walk from the spawn tower along streets, turning at intersections,
-  // alternating altitude so the run needs lines, dives and glides.
-  const rnd = (() => { let s = 4242; return () => (s = (s * 16807) % 2147483647) / 2147483647 })()
+  // A loop round the spire: waypoints on a wobbling ring, each snapped to
+  // the nearest street centreline and lifted clear of anything solid.
   const { streetsX, streetsZ } = city.streets
-  const cx = streetsX.map(([a, b]) => (a + b) / 2), cz = streetsZ.map(([a, b]) => (a + b) / 2)
+  const lx = streetsX.map(([a, b]) => (a + b) / 2), lz = streetsZ.map(([a, b]) => (a + b) / 2)
   const [sx, sy, sz] = city.spawn.position
-  const near = (list, v) => list.reduce((best, x, i) => Math.abs(x - v) < Math.abs(list[best] - v) ? i : best, 0)
-  let i = near(cx, sx), j = near(cz, sz)
+  const cx = city.spire.x, cz = city.spire.z
+  const a0 = Math.atan2(sz - cz, sx - cx)
+  const heights = [95, 40, 26, 75, 140, 50, 30, 105, 60, 180, 45, 120]
+  const solids = city.shapes.filter(s => s.tag === 'building' || s.tag === 'prop')
+  const blocked = (x, y, z, r) => solids.some(s => {
+    const dy = Math.max(0, Math.abs(y - s.y) - s.h / 2)
+    if (dy > r) return false
+    if (s.r) return Math.hypot(x - s.x, z - s.z) < s.r + r
+    const c = Math.cos(s.yaw || 0), q = Math.sin(s.yaw || 0)
+    const u = (x - s.x) * c - (z - s.z) * q, v = (x - s.x) * q + (z - s.z) * c
+    const du = Math.max(0, Math.abs(u) - s.w / 2), dv = Math.max(0, Math.abs(v) - s.d / 2)
+    return Math.hypot(du, dv, dy) < r
+  })
+  const snap = (x, z) => {
+    const ix = lx.reduce((b, v) => Math.abs(v - x) < Math.abs(b - x) ? v : b, lx[0])
+    const iz = lz.reduce((b, v) => Math.abs(v - z) < Math.abs(b - z) ? v : b, lz[0])
+    return Math.abs(ix - x) < Math.abs(iz - z) ? [ix, z] : [x, iz]
+  }
   const pts = []
-  let dir = Math.abs(cx[i] - sx) < Math.abs(cz[j] - sz) ? 'z' : 'x'
-  const heights = [120, 60, 32, 80, 45, 140, 38, 70, 100, 28, 60, 160]
-  for (let k = 0; k < GATES; k++) {
-    const steps = 2 + Math.floor(rnd() * 2)
-    for (let s = 0; s < steps; s++) {
-      if (dir === 'z') j = Math.max(1, Math.min(cz.length - 2, j + (rnd() < .5 || j < 3 ? 1 : -1)))
-      else i = Math.max(1, Math.min(cx.length - 2, i + (rnd() < .5 || i < 3 ? 1 : -1)))
-    }
-    // Gates sit over the middle of a street, between intersections.
-    const along = .5
-    const p = dir === 'z'
-      ? new T.Vector3(cx[i], heights[k], cz[j] + (cz[Math.min(cz.length - 1, j + 1)] - cz[j]) * along)
-      : new T.Vector3(cx[i] + (cx[Math.min(cx.length - 1, i + 1)] - cx[i]) * along, heights[k], cz[j])
-    pts.push(p)
-    dir = dir === 'z' ? 'x' : 'z'
+  // First gate: straight out from the start tower toward the spire.
+  const towardX = cx - sx, towardZ = cz - sz, len = Math.hypot(towardX, towardZ)
+  let [fx, fz] = snap(sx + towardX / len * 110, sz + towardZ / len * 110)
+  pts.push(new T.Vector3(fx, Math.max(40, sy - 110), fz))
+  for (let k = 1; k < GATES; k++) {
+    const a = a0 + k * (Math.PI * 2 / GATES) * .95
+    const r = 240 + 90 * Math.sin(k * 1.9)
+    const [x, z] = snap(cx + Math.cos(a) * r, cz + Math.sin(a) * r)
+    pts.push(new T.Vector3(x, heights[k], z))
+  }
+  for (const p of pts) {
+    let tries = 0
+    while (blocked(p.x, p.y, p.z, RADIUS + 1.5) && tries++ < 60) p.y += 4
   }
   return pts
 }
@@ -62,10 +75,19 @@ export function createRace(scene, city, shared, sound) {
     m.position.copy(p)
     const next = gates[k + 1] || gates[k - 1]
     m.lookAt(next.x, p.y, next.z)
+    // A faint copy drawn through the buildings, so the way is never lost.
+    const ghostMat = mat.clone()
+    ghostMat.uniforms.uTime = shared.uTime
+    ghostMat.uniforms.uState = { value: 0 }
+    ghostMat.depthTest = false
+    const ghost = new T.Mesh(ringGeo, ghostMat)
+    ghost.renderOrder = 10
+    m.add(ghost)
+    m.userData.ghost = ghost
     group.add(m)
     return m
   })
-  const pillar = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 1, 12, 1, true), pillarMat)
+  const pillar = new T.Mesh(new T.CylinderGeometry(2, 2, 1, 12, 1, true), pillarMat)
   pillar.geometry.translate(0, .5, 0)
   group.add(pillar)
   group.visible = false
@@ -87,6 +109,7 @@ export function createRace(scene, city, shared, sound) {
     rings.forEach((r, i) => {
       r.visible = i >= k && i <= k + 1
       r.material.uniforms.uState.value = i === k ? 1 : 0
+      r.userData.ghost.visible = i === k
       r.scale.setScalar(i === k ? 1 : .5)
     })
     if (k < gates.length) {
@@ -107,7 +130,7 @@ export function createRace(scene, city, shared, sound) {
     results?.remove(); results = null
     show(0)
     const g = gates[0]
-    spawnAt(city.spawn.position, Math.atan2(g.x - startPos.x, g.z - startPos.z), Math.atan2(-(g.x - startPos.x), -(g.z - startPos.z)), .35)
+    spawnAt(city.spawn.position, Math.atan2(g.x - startPos.x, g.z - startPos.z), Math.atan2(-(g.x - startPos.x), -(g.z - startPos.z)), .62)
     prev.copy(motor.position)
   }
 

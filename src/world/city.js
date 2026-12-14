@@ -147,9 +147,9 @@ export function buildCity(seed = 7) {
   const metal = [K.METAL, 0, 0, 0]
   const neon = (strength = 3, flick = 0) => [K.NEON, rng(), strength, flick]
 
-  function beacon(x, y, z, rate = 1) {
-    chunk(x, z).box(x, y, z, .9, .9, .9, 0, { color: [1, .05, .03], surf: [K.LAMP, rng(), 7, rate] })
-    beacons.push(new T.Vector3(x, y + .45, z))
+  function beacon(x, y, z, rate = 1, size = .9) {
+    chunk(x, z).box(x, y, z, size, size, size, 0, { color: [1, .05, .03], surf: [K.LAMP, rng(), 7, rate] })
+    beacons.push(new T.Vector3(x, y + size / 2, z))
   }
 
   function antenna(x, y, z, h, b) {
@@ -233,7 +233,9 @@ export function buildCity(seed = 7) {
         const bw = R(3.5, 5), bh = R(2.6, 3.4)
         b.box(px, y, pz, bw, bh, bw * .8, yaw, { color: STONE, surf: stone, top })
         solid(px, y, pz, bw, bh, bw * .8, yaw, 'building', true)
-        b.box(px, y + bh - .3, pz, bw * .3, .25, .25, yaw, { color: [1, .55, .2], surf: [K.LAMP, rng(), 3, 0] })
+        // A small lamp over the door.
+        const c = Math.cos(yaw), sn = Math.sin(yaw), dz = bw * .4 + .1
+        b.box(px + sn * dz, y + 2.3, pz + c * dz, .5, .18, .18, yaw, { color: [1, .55, .2], surf: [K.LAMP, rng(), 2.2, 0] })
       } else if (w > 12) {
         antenna(px, y, pz, R(6, 14), b)
       }
@@ -366,7 +368,11 @@ export function buildCity(seed = 7) {
       // A clear deck: a helipad ring and lamps on the corners.
       b.prism(cx, y, cz, Math.min(w, d) * .3, Math.min(w, d) * .3, .06, 32, { color: [1, .08, .04], surf: [K.NEON, .2, 1.3, 0], top: [K.NEON, .2, 1.3, 0] })
       b.prism(cx, y, cz, Math.min(w, d) * .29, Math.min(w, d) * .29, .08, 32, { color: ROOF, surf: top, top })
-      for (const [a, c] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) beacon(cx + a * (w / 2 - 1.6), y, cz + c * (d / 2 - 1.6), .5)
+      for (const [a, c] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const bx = cx + a * (w / 2 - 1.6), bz = cz + c * (d / 2 - 1.6)
+        b.box(bx, y, bz, .12, 1.4, .12, 0, { color: METAL, surf: metal })
+        beacon(bx, y + 1.4, bz, .5, .32)
+      }
       roof.pad = true
     }
     towers.push({ x: cx, z: cz, lot, h: y, peak })
