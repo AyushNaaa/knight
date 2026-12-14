@@ -21,3 +21,7 @@
   tab while compiling. Use value noise.
 - The finish pass treats alpha 0 as the player figure. Effects must preserve destination alpha
   (`ctx.beam` / `ctx.mark`, or `blendSrcAlpha=Zero`, `blendDstAlpha=One`).
+- A synchronous answer where the original code awaited a fetch can run listeners before the
+  caller has finished initialising (`let` TDZ: "Cannot access 'M' before initialization").
+  Stubs for async APIs should stay async (`Promise.resolve().then(...)`). Reload and check
+  the console after every change that touches startup, before pushing.
