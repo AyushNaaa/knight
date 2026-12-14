@@ -26,8 +26,9 @@ export const modes=['auto','high','low']
 export const efforts=[1,.8,.62]
 
 // Pixels drawn per frame: the most a tier asks for, and the least that
-// still keeps the linework, street signs and the web legible.
-const budgets={high:{most:3110400,least:695000},low:{most:1100000,least:430000}}
+// still keeps the linework, street signs and the web legible. On a laptop
+// window that lets street level fall to about 72% scale and hold 60 fps.
+const budgets={high:{most:3110400,least:480000},low:{most:1100000,least:430000}}
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 
@@ -117,6 +118,9 @@ export function createGovernor(quality,{goal=50,now=()=>performance.now()}={}){
   function down(fps,bound){
     const {level,scale,effort}=quality,low=floorOf(level),[,last]=quality.range
     if(bound)return quality.setEffort(effort+1)?(settle=3,false):null
+    // Halfway down a vsync stair small steps cannot show: take a level and
+    // its lowest scale at once.
+    if(fps<.62*peak&&level<last)return place(level+1,Math.min(scale,floorOf(level+1)))
     if(scale>low+.004)
       return place(level,Math.max(low,scale*clamp(Math.sqrt(fps/(goal+4)),.8,.94)))
     if(level<last)return place(level+1,scale)
@@ -152,8 +156,14 @@ export function createGovernor(quality,{goal=50,now=()=>performance.now()}={}){
     if(trial){
       // Did the last step down buy anything? Two that did not mean the rate
       // is set elsewhere: take the steps back and accept the rate.
-      futile=fps<trial.fps*1.04?futile+1:0
-      if(!futile)origin=null
+      // Under vsync a frame that misses one refresh waits for the next, so
+      // the rate falls in stairs: 60, 30, 20. Deep on a stair, each step
+      // shortens the frame without showing in the rate until the frame
+      // fits a refresh again. Keep stepping; if the bottom of the ladder
+      // buys nothing either, the steps are taken back there.
+      const helped=fps>=trial.fps*1.04,stair=fps<.62*peak
+      futile=helped||stair?0:futile+1
+      if(helped)origin=null
       trial=null
       if(futile>=2&&origin.level<quality.range[1]&&!origin.lighter){
         // Fewer pixels bought nothing, but the frame may be bound by the

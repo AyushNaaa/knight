@@ -7,7 +7,7 @@ import {createQuality,createGovernor,resolution,levels,efforts} from '../src/qua
 // Cheaper levels cut part of each. rate caps the display (30 in low power).
 // share is the part of the main-thread work that shorter detail and crowd
 // distances remove.
-function device({cpu=3,fixed=3,fill=8,rate=60,noise=.02,tier='high',mode='auto',lowest=.6,share=0,busy=false,msaa=0}){
+function device({cpu=3,fixed=3,fill=8,rate=60,noise=.02,tier='high',mode='auto',lowest=.6,share=0,busy=false,msaa=0,vsync=false}){
   const quality=createQuality({tier,mode})
   let clock=0,seed=7
   const governor=createGovernor(quality,{now:()=>clock*1000})
@@ -22,7 +22,7 @@ function device({cpu=3,fixed=3,fill=8,rate=60,noise=.02,tier='high',mode='auto',
       const relief=1-.12*quality.level
       const main=cpu*(1-share+share*efforts[quality.effort])*(busy?load:1)
       const work=main*(quality.level>1?.85:1)+load*(fixed*relief+fill*relief*quality.scale**2+msaa*levels[quality.level].samples/4)
-      const dt=Math.max(1000/rate,work)*(1+noise*(random()-.5))/1000
+      const dt=(vsync?Math.ceil(work*rate/1000-.02)*1000/rate:Math.max(1000/rate,work))*(1+noise*(random()-.5))/1000
       clock+=dt
       if(governor.frame(dt,main))resizes++
       log.push({t:clock,fps:1/dt,level:quality.level,scale:quality.scale,effort:quality.effort})
@@ -119,9 +119,11 @@ test('fixed modes pin the level and the pixel budget',()=>{
   const phone=resolution(createQuality({tier:'low'}),390,844,3)
   assert(Math.abs(phone.nominal**2*390*844-1100000)<2)
   assert(Math.abs((phone.nominal*phone.lowest)**2*390*844-430000)<2)
+  const laptop=resolution(createQuality({tier:'high'}),1280,720,1)
+  assert.equal(laptop.nominal,1)
+  assert(Math.abs(laptop.lowest**2*1280*720-480000)<2)
   const desk=resolution(createQuality({tier:'high'}),1920,1080,1)
-  assert.equal(desk.nominal,1)
-  assert(Math.abs(desk.lowest**2*1920*1080-695000)<2)
+  assert.equal(desk.lowest,.54,'never below about half size on a large display')
   let seen=0
   low.on(q=>{seen++;assert.equal(q.mode,'auto')})
   low.setMode('auto')
@@ -169,5 +171,21 @@ test('a frame bound by multisampling sheds a level, not its resolution',()=>{
   const fps=d.mean(d.tail(10),'fps')
   assert(fps>50,'settled at '+fps.toFixed(1)+' fps')
   assert(d.quality.level>0,'level '+d.quality.level)
+  assert(d.quality.scale>.9,'scale '+d.quality.scale)
+})
+
+test('under vsync the governor walks down the stair until frames fit a refresh',()=>{
+  // Each step shortens the frame, but the rate holds at 30 until the frame
+  // fits in one refresh.
+  const d=device({cpu:3,fixed:8,fill:12,msaa:6,vsync:true,noise:0})
+  d.run(90)
+  const fps=d.mean(d.tail(10),'fps')
+  assert(fps>55,'settled at '+fps.toFixed(1)+' fps, level '+d.quality.level+' scale '+d.quality.scale.toFixed(2))
+})
+
+test('under vsync a frame no step can shorten gets its quality back',()=>{
+  const d=device({cpu:40,fixed:2,fill:2,vsync:true,noise:0})
+  d.run(120)
+  assert.equal(d.quality.level,0,'level '+d.quality.level)
   assert(d.quality.scale>.9,'scale '+d.quality.scale)
 })
