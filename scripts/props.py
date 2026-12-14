@@ -267,12 +267,31 @@ def airship():
     return s, s.build(4200)
 
 
+# ------------------------------------------------------------------ greenery
+# Parts: 0 leaves, 1 bark. Rooftop gardens: a round shrub and a small tree.
+def bush():
+    s = Sculpt(.05, (-1.2, -.1, -1.2), (1.2, 1.5, 1.2))
+    for (x, y, z, r) in ((0, .55, 0, .62), (.45, .45, .2, .45), (-.4, .5, -.25, .48), (.1, .95, -.1, .42), (-.2, .4, .45, .4)):
+        s.ellipsoid((x, y, z), (r, r*.85, r), .18, 0)
+    return s, s.build(170)
+
+
+def tree():
+    s = Sculpt(.08, (-2.4, -.1, -2.4), (2.4, 6.2, 2.4))
+    s.cone((0, 0, 0), (.15, 2.8, .1), .2, .12, .1, 1)
+    s.cone((.1, 2.2, .05), (1.0, 3.4, .4), .1, .06, .08, 1)
+    for (x, y, z, r) in ((0, 3.9, 0, 1.5), (1.0, 3.5, .5, 1.0), (-.9, 3.4, -.4, 1.05), (.2, 4.8, -.3, 1.0), (-.3, 3.3, .9, .9)):
+        s.ellipsoid((x, y, z), (r, r*.75, r), .35, 0)
+    return s, s.build(300)
+
+
 def main(out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     glb = GLB()
     glb.data['nodes'] = []
     glb.data['scenes'] = [{'nodes': []}]
-    for name, make in (('Aerocar', aerocar), ('Drone', drone), ('Dragon', dragon), ('Airship', airship)):
+    for name, make in (('Aerocar', aerocar), ('Drone', drone), ('Dragon', dragon), ('Airship', airship),
+                       ('Bush', bush), ('Tree', tree)):
         sculpt, (points, normals, tris) = make()
         attributes = dict(POSITION=glb.array(points, 'VEC3', bounds=True), NORMAL=glb.array(normals, 'VEC3'),
                           _PART=glb.array(sculpt.parts(points.astype(float)).astype(np.float32), 'SCALAR'))

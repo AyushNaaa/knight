@@ -8,6 +8,7 @@ import {controls} from './game/controls.js'
 import {createSound} from './sound.js'
 import {suitSounds} from './sound/gear.js'
 import {neo,loadProps} from './world/neo.js'
+import {wilds} from './world/wilds.js'
 import {study} from './study.js'
 import {playStats} from './game/stats.js'
 import {perf} from './perf.js'
@@ -63,6 +64,18 @@ screen.querySelector('button').onclick=()=>location.reload()
 function realtime(ctx,game){
   const sound=createSound()
   const suit=suitSounds(sound)
+  // The suit's own moments get swing's accents: a burst and a rumble on
+  // every jet, a smaller burst as the wings open.
+  let lastJet=Infinity,lastGlide=false
+  function gearMoments(a){
+    if(a.jetAge<lastJet){
+      ctx.flourish?.('burst',game.actor.root.position,1.15)
+      ui.rumble?.(.35,.8,110)
+    }
+    if(a.glide&&!lastGlide)ctx.flourish?.('burst',game.actor.root.position,.55)
+    lastJet=a.jetAge
+    lastGlide=!!a.glide
+  }
   // Sound and music are on by default. Browsers let them start on the first key or tap.
   for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,()=>{sound.start()},{capture:true})
   const stats=playStats()
@@ -178,6 +191,7 @@ function realtime(ctx,game){
       game.step(input,ui.look(beat))
       ui.feel?.(game.motor.action)
       if(sound.enabled)suit(game.motor.action)
+      gearMoments(game.motor.action)
       stats?.step(input,ui.device,game.motor.action,game.challengeOn,game.finished,beat,clock)
       pending-=beat
       n++
@@ -274,7 +288,10 @@ async function start(){
   mark=perf.now()
   const game=play(ctx,asset)
   const props=await propsLoading
-  if(props)neo(ctx,game,props)
+  if(props){
+    neo(ctx,game,props)
+    wilds(ctx,game,props)
+  }
   ctx.shapes.length=0
   if(!proof)game.summit()
   ctx.prime()
