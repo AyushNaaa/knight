@@ -16,8 +16,8 @@ const {smoothstep,clamp}=MathUtils
 // loses its dark canyons and its contrast. look.set() can still raise them.
 export const levels=[
   {screen:0,hatch:0,ink:.6,plates:.7,ghost:0,group:0,rim:.6,glass:1,rooms:1,layers:0,glow:0,flourish:0},
-  {screen:.8,hatch:.8,ink:1,plates:1,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1},
-  {screen:1,hatch:1,ink:1,plates:1,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1}
+  {screen:0,hatch:0,ink:.8,plates:.7,ghost:.7,group:0,rim:1,glass:1,rooms:1,layers:0,glow:.7,flourish:1},
+  {screen:0,hatch:0,ink:.8,plates:.7,ghost:1,group:0,rim:1,glass:1,rooms:1,layers:0,glow:1,flourish:1}
 ]
 // Distance between dots as a fraction of the picture height.
 const pitch=1/96

@@ -229,7 +229,8 @@ void main(){
   // The halo of a lamp is printed through a screen: solid at the lamp,
   // breaking into dots as it fades.
   float halo=gray(veil);
-  float raster=mix(1.,.5+1.3*smoothstep(-.12,.2,dots+.4*halo),press.w*smoothstep(.02,.1,halo)*(1.-smoothstep(.2,.6,halo))*step(z,3000.));
+  // Vanta keeps lamp halos smooth, as a lens sees them.
+  float raster=1.;
   veil=mix(vec3(halo),veil,1.+.5*press.w)*raster;
   work+=veil*(.39+.12*night)*(1.-.36*clamp(work,0.,1.));
   work=(work-.42)*vec3(1.047,1.049,1.06)+vec3(.429,.431,.429);
