@@ -26,6 +26,7 @@ Explore Meridian, Vesper and Kiln under a permanent crimson sky. Grapple to a ro
 | Map and waypoint | Tab then click | Tap the map | Pause menu |
 | Restart | R | Pause menu | View |
 | Pause and settings | Esc, P or / | Pause | Menu |
+| Rain on or off | Pause menu | Pause menu | Pause menu |
 
 On the map, use arrow keys or the D-pad to select a landmark. Delete or gamepad X clears the waypoint.
 
@@ -36,6 +37,10 @@ Aim slightly above a roof and tap E. Let the cable carry you onto the lip or hol
 Look down to trade altitude for speed. Pull up before the street to regain height. Each jet pulse costs 25% of the tank. Fuel starts returning after a 1.2 second rest, even in midair.
 
 Call the Sable on an open street to board automatically. From a rooftop, call it to a nearby road, locate its white diamond and press B beside the car. Hold Shift to accelerate harder. Eject with adequate overhead clearance or press B to brake and step out. The car stays on the ground.
+
+### The city and the weather
+
+The city runs on past the islands in every direction, across the water, out to the horizon. Its blocks keep their windows and relief at any distance; you cannot fly out to them. Rain is on by default and can be switched off in the pause menu. It falls on the actual roofs and streets around you, wets the ground with a sheen of the red sky, and rings the river and channels.
 
 The [design notes](docs/nightfall-design.md) describe the movement, city generation and art references. Vanta builds on the MIT-licensed [swing](https://github.com/earthtojake/swing) by @earthtojake.
 
