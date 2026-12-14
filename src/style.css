@@ -81,3 +81,21 @@ html, body { margin: 0; height: 100%; background: #0b0204; color: var(--pale); o
 .results strong { display: block; font-size: 56px; color: var(--pale); text-shadow: 3px 3px 0 #000, 0 0 24px rgba(255,42,20,.6); }
 .results span { display: block; font-size: 15px; color: #ffb199; letter-spacing: .1em; }
 .results em { display: block; margin-top: 10px; font-style: normal; font-size: 12px; color: #a98a84; letter-spacing: .2em; }
+
+/* Touch */
+.touch-ui { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+.touch-ui .stick { position: absolute; left: 0; top: 0; width: 140px; height: 140px; border-radius: 50%;
+  border: 2px solid rgba(255,80,60,.35); opacity: 0; transition: opacity .15s; }
+.touch-ui .stick.on { opacity: 1; }
+.touch-ui .stick i { position: absolute; left: 45px; top: 45px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,42,20,.45); }
+.touch-ui button { pointer-events: auto; position: absolute; width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,90,60,.5);
+  background: rgba(10,2,4,.45); color: #f3e6e1; font-family: 'Chakra Petch', sans-serif; font-size: 11px; letter-spacing: .1em; touch-action: none; }
+.touch-ui button.down { background: rgba(255,42,20,.55); }
+.touch-ui button.big { width: 92px; height: 92px; right: 26px; bottom: 120px; font-size: 14px; }
+.touch-ui button[data-name="jump"] { right: 128px; bottom: 40px; }
+.touch-ui button[data-name="run"] { right: 30px; bottom: 30px; }
+.touch-ui button[data-name="dive"] { right: 132px; bottom: 132px; }
+.touch-ui button[data-name="boost"] { right: 140px; bottom: 222px; }
+body.touch .card td.pad, body.touch .card table { display: none; }
+body.touch .speed { bottom: auto; top: 18px; }
+body.touch .kit { bottom: auto; top: 54px; }

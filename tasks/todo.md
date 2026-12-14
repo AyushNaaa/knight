@@ -1,7 +1,8 @@
-# VANTA: Neo City (working title)
+# VANTA: Neo City
 
 An open-world grapple-swing and glide game in a neo-noir future city: red sky, black
-towers, neon, hover traffic. Built with Three.js + Vite and deployed to GitHub Pages.
+towers, neon, hover traffic. Built with Three.js + Vite and deployed to GitHub Pages
+(https://ayushnaaa.github.io/vanta/).
 
 Movement physics, camera and input are ported from earthtojake/swing (MIT, (c) 2026
 Thompson Labs LLC). The city, renderer, character, glide/boost mechanics, audio and
@@ -13,35 +14,54 @@ The aesthetic is an homage only: no DC names, logos or characters.
 - Fixed 60 Hz step. The `motor` (motor.js) is a state machine (ground/land/jump/air/swing/
   wall/vault/swim) with moves (zip/point/launch/corner/skid/roll).
 - World collision is a list of yawed boxes and cylinders (`ctx.shapes`) on a 12 m grid
-  (geometry.js). Tags drive behaviour: building, parapet, prop, ground, and so on.
+  (geometry.js). Tags drive behaviour: building, parapet (auto-stepped below 0.54 m),
+  prop, ground.
 - Swing: hooks.js scores grip points on exposed faces of `grip` shapes and forecasts
-  1.3 s of travel. strand.js is the rope: pendulum, release timing builds `flow`.
-- Camera: a physical boom with collision, look-ahead and FOV that widens with speed.
-- Render: a custom material (brush/halftone/rooms) plus a finish pass that does depth-based
-  ink, colour-plate misregistration, bloom, grain and flourishes (burst, speed lines,
-  impact).
+  1.3 s of travel. strand.js is the rope. Release quality comes from the climb angle on a
+  loaded line (best at 0.2 rad or more) and builds `flow`.
+- Camera: a physical boom with collision. It auto-pitches with the fall unless the
+  pointer is captured.
+- Render: a custom material plus a finish pass: depth ink, plate misregistration, bloom,
+  grain, flourishes.
 
-## Plan
+## Done
 - [x] Clone and analyse the reference; port the motion, camera and input code
-- [ ] Scaffold Vite + three@0.180 with `base: './'`
-- [ ] City generator: districts, setback towers, spires, skybridges, parapets,
-      rooftop props, streets. Emits collision shapes plus merged meshes
-- [ ] World shader: procedural windows and rooms, neon trims, toon bands, halftone,
-      red height fog, player drop shadow
-- [ ] Sky: crimson gradient, moon, clouds, distant skyline, searchlights
-- [ ] Post: HDR target, depth ink, plates, bloom, grain, vignette, flourishes
-- [ ] Player: procedural suited figure (black suit, red emblem, glowing eyes,
-      deployable wings), procedural animation per motor mode
-- [ ] Grapple cable rendering
-- [ ] Glide (Shift in air) and dive-swoop, jet boost (F) with charges
-- [ ] Hover traffic (instanced light streams), blimps, holo billboards, rain
-- [ ] Input: keyboard/mouse (pointer lock) and gamepad
-- [ ] HUD: speed, flow/style combo, boost charges, prompts; pause/controls panel
-- [ ] Audio: WebAudio synth (wind, grapple, boost, landing, ambience, darksynth loop)
-- [ ] Night Run race (holo gates, timer, best splits) and data shards
-- [ ] Quality tiers and dynamic resolution
-- [ ] Browser testing: load, play, mechanics, perf, screenshots
-- [ ] Deploy: GitHub repo and Pages
+- [x] Vite + three@0.180 scaffold with `base: './'`
+- [x] City generator: grid, districts, deco/gothic/rotunda/low-rise archetypes, spire,
+      skybridges, parapets, rooftop clutter, blade signs, billboards, lamps, far skyline,
+      bay and bridge
+- [x] World shader: interior-mapped windows, shopfronts and sign bands, toon key and
+      halftone, wet roads, street light map, red height fog, drop shadow, lightning
+- [x] Sky: crimson gradient, torn clouds, halftone moon, stars, lightning in the clouds
+- [x] Post: HDR MSAA target, depth ink, plates, screened bloom kept off the figure, speed
+      smear, flourishes (burst, lines, impact, boost), grade, grain, vignette
+- [x] Hero: procedural suit, chevrons front and back, gauntlet and calf lights, eye
+      slits, membrane wings, jet flames, boot light trails, full procedural animation set
+- [x] Cable with cast, ring and a white-hot perfect-release window
+- [x] Glide (Shift in air) with an opening burst and dive-swoop; jet boost with charges
+- [x] Hover traffic (two street-level lanes and six high lanes, police strobes),
+      searchlights, airships with screens, drizzle
+- [x] Input: keyboard/mouse with pointer lock; gamepad
+- [x] HUD: speed, altitude, jets, style chain and callouts; start and pause card
+- [x] Audio: WebAudio wind, wings, grapple, zip, jets, landing, sirens, thunder, darksynth
+      loop that follows speed
+- [x] Night Run: a 12-gate loop round the spire, x-ray rings, light pillar, off-screen
+      arrow, splits and best time; 30 data shards saved in the browser
+- [x] Dynamic resolution governor; the loop survives a failed frame
+- [x] Camera shake, lens kick, slow motion on perfect releases and swoops; intro swoop
+- [x] Deploy: repo AyushNaaa/vanta, GitHub Actions to Pages
 
-## Review
-(to fill in)
+## Next
+- [ ] Touch controls for phones
+- [ ] Steam plumes and street-level life
+- [ ] More hero detail (cowl shape, hands)
+
+## Verification log
+- Scripted pilots in the browser: run off the roof, glide, swing, release, boost and
+  wall climb all work. An avenue swing chain with releases timed on the angle grades
+  every release at 1.0, maxes flow, reaches x2 chain and gains height at about 73 m/s.
+- Intel Iris Xe at 1504x868 with 4x MSAA: about 60 fps (p50 17 ms, p95 19 ms while
+  swinging).
+- Fixed: a resize crash (bloom targets disposed through their wrapper), a grey figure
+  caused by bloom veiling glare, emblems hidden inside the torso, a spawn facing a wall,
+  and race gates doubling back.

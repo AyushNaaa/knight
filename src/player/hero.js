@@ -272,7 +272,7 @@ export function createHero(shared) {
   })
 
   // Light trails from the boots at speed.
-  const TRAIL = 24
+  const TRAIL = 9
   const trailMat = glowBlend(new T.ShaderMaterial({
     side: T.DoubleSide,
     uniforms: { uFade: { value: 0 } },
@@ -571,7 +571,7 @@ export function createHero(shared) {
       const pos = tr.mesh.geometry.attributes.position
       for (let i = 0; i < TRAIL; i++) {
         const p = tr.history[Math.min(i, tr.history.length - 1)]
-        const w = .07 * (1 - i / TRAIL)
+        const w = .06 * Math.pow(1 - i / TRAIL, 1.5)
         pos.setXYZ(i * 2, p.x, p.y + w, p.z)
         pos.setXYZ(i * 2 + 1, p.x, p.y - w, p.z)
       }

@@ -1,4 +1,6 @@
-// Keyboard, mouse (pointer lock) and standard gamepad, read once per fixed
+import { createTouch } from './touch.js'
+
+// Keyboard, mouse (pointer lock), touch and standard gamepad, read once per fixed
 // tick in the shape the motor expects. The edge-counting button is swing's
 // (MIT): a tap between two ticks still gets one full tick.
 
@@ -99,6 +101,8 @@ export function createInput(canvas, handlers = {}) {
     zoom += Math.max(-2, Math.min(2, pixels * .0075))
   }, { passive: false })
 
+  const touch = createTouch(canvas, held, (x, y) => { dx += x; dy += y })
+
   // Gamepad: standard mapping.
   let padButtons = []
   function pollPad() {
@@ -127,7 +131,7 @@ export function createInput(canvas, handlers = {}) {
     pollPad()
     const right = keys.has('KeyD'), left = keys.has('KeyA'), fwd = keys.has('KeyW'), back = keys.has('KeyS')
     const steering = right || left || fwd || back
-    let x = steering ? right - left : pad.x, y = steering ? fwd - back : pad.y
+    let x = steering ? right - left : pad.x + touch.x, y = steering ? fwd - back : pad.y + touch.y
     const length = Math.max(1, Math.hypot(x, y))
     const wasJump = jump.value, wasGrip = grip.value, wasBoost = boost.value
     const swing = grip.tick(), plunge = dive.tick(), hop = jump.tick(), sprint = run.tick(), burst = boost.tick()
@@ -168,7 +172,8 @@ export function createInput(canvas, handlers = {}) {
     read, look, clear, press,
     set paused(v) { paused = v; if (v) clear() },
     get locked() { return locked },
-    get device() { return device },
+    get device() { return touch.active ? 'touch' : device },
+    get touch() { return touch.active },
     unlock() { if (document.pointerLockElement) document.exitPointerLock() },
     lock() { canvas.requestPointerLock?.()?.catch?.(() => {}) }
   }

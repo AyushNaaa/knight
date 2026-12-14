@@ -6,6 +6,8 @@ An open-world grapple, swing and glide game in a neo-noir future city: black tow
 under a red sky, neon signs, interior-lit windows, hover traffic and searchlights.
 Everything is generated in code and drawn by custom shaders in Three.js.
 
+[![Swinging down a neon canyon](docs/canyon.jpg)](https://ayushnaaa.github.io/vanta/)
+
 ## Controls
 
 | Action | Keyboard and mouse | Gamepad |
@@ -21,8 +23,12 @@ Everything is generated in code and drawn by custom shaders in Three.js.
 | Restart on the tower | R | View |
 | Pause / mute / hide HUD | Esc / M / H | Menu |
 
-Let go of the line on the upswing to be thrown forward; well-timed releases build your
-chain. Hold Shift after a release to open the wings, dive with Q to build speed, and let
+On a phone: drag on the left to move, drag on the right to look, and hold the on-screen
+buttons to swing, glide, dive, jump and boost.
+
+Let go of the line on the upswing to be thrown forward. When the line flares white-hot
+you are in the perfect release window: let go then and you keep your height, gain speed
+and build your chain. Hold Shift after a release to open the wings, dive with Q to build speed, and let
 go of Q to swoop out of it. Jets refill when you land, touch a wall or catch a line.
 
 ## Build

@@ -181,7 +181,7 @@ void main(){
   float wide=length(p-.5)*1.3;
   float outOf=smoothstep(max(9.,focus*2.3),min(320.,max(90.,focus*30.)),z);
   float tooNear=1.-smoothstep(focus*.14,focus*.62,z);
-  float slip=(.1+1.25*min(1.,outOf+tooNear)+wide*wide*.7+speed*1.6);
+  float slip=(.1+1.1*min(1.,outOf+tooNear)+wide*wide*.5+speed*.8);
   vec2 off=vec2(slip*1.15,.2*slip)*px;
   vec4 l=texture2D(tColor,p-off), r=texture2D(tColor,p+off);
   float keep=step(.5,center.a);

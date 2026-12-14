@@ -286,6 +286,7 @@ export function createGame({ stage, city, shared, input, canvas, sound, extras =
     if (!started) startIntro()
     started = true
     setPaused(false)
+    if (input.touch) document.documentElement.requestFullscreen?.().catch?.(() => {})
     input.lock()
     sound?.start()
     if (!localStorage.getItem('vanta.seen')) {

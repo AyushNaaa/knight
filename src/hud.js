@@ -92,7 +92,8 @@ export function createHud(root) {
     shards(n, total) { shardNum.textContent = `${n} / ${total}` },
     showCard(on, paused = false) {
       card.classList.toggle('on', on)
-      go.textContent = paused ? 'Resume' : 'Click to play'
+      const tap = document.body.classList.contains('touch')
+      go.textContent = paused ? 'Resume' : tap ? 'Tap to play' : 'Click to play'
     },
     hide(on) { hud.classList.toggle('hidden', on) }
   }
