@@ -38,3 +38,18 @@
   caller has finished initialising (`let` TDZ: "Cannot access 'M' before initialization").
   Stubs for async APIs should stay async (`Promise.resolve().then(...)`). Reload and check
   the console after every change that touches startup, before pushing.
+
+## December 14 continuation
+- Swing's light-shaft blend (`ctx.beam`) marks alpha, and the ray pass then
+  rules dashed lines along long thin beams (searchlights, rain streaks). Use
+  plain additive blending that keeps destination alpha for those.
+- A flat billboard turned toward the camera from its base still goes edge-on
+  along a long beam; turn each vertex toward the eye (cylindrical billboard).
+- When bisecting GPU cost, pin the quality level (`?quality=high`) and
+  compare runs at the same width: the governor silently changes the MSAA
+  level and resolution between runs, which faked a "10 ms shader".
+- Frame times quantize to 16.7/33.3/50 ms under vsync; measure GPU time with
+  `EXT_disjoint_timer_query_webgl2` and CPU with `performance.now()` around
+  `game.render` to know which side to cut.
+- After renaming module constants, grep every use: the summon search kept the
+  old names and threw only at runtime, which the unit tests never reached.

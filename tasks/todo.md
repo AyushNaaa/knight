@@ -4,15 +4,39 @@ Reference images supplied in Pictures/Screenshots on December 14, 2026 at 11:58:
 
 First release
 
-- [ ] Sculpt a seamless tapered black suit, angular cowl, slanted luminous eyes, single red chest mark and glove fins using the supplied artwork. Verify rig and cape.
-- [ ] Rebuild Sable bodywork in Blender with a low, sharp silhouette and verify wheels, canopy, lighting and handling.
-- [ ] Verify both new models in the production renderer, push the model changes and check them live.
+- [x] Sculpt a seamless tapered black suit, angular cowl, slanted luminous eyes, single red chest mark and glove fins using the supplied artwork. Verify rig and cape.
+- [x] Rebuild Sable bodywork in Blender with a low, sharp silhouette and verify wheels, canopy, lighting and handling.
+- [x] Verify both new models in the production renderer, push the model changes and check them live.
 
 Second release
 
-- [ ] Compare the original Swing distance pipeline, audit island facades, remove grey flattening, replace the rocky void with modelled lit city in every direction.
-- [ ] Add a persistent rain toggle with world-space drops, surface impacts and water response. Check wet and dry from flight, driving and water level.
-- [ ] Review the combined art in Chrome, refine after viewing, compare frame cost, rerun regression suites, publish and verify on Pages.
+- [x] Compare the original Swing distance pipeline, audit island facades, remove grey flattening, replace the rocky void with modelled lit city in every direction.
+- [x] Add a persistent rain toggle with world-space drops, surface impacts and water response. Check wet and dry from flight, driving and water level.
+- [x] Review the combined art in Chrome, refine after viewing, compare frame cost, rerun regression suites, publish and verify on Pages.
+
+### Review (December 14)
+- Pilot and Sable: the reference renders and the game match (front and back
+  views at the summit, the car parked and driving). The summon search still
+  read the old chassis constants and threw; fixed.
+- Outer city: swing's outskirts, far skyline and mainland are back around the
+  three islands with a water moat, extended east of Kiln, north of the river
+  and across the northern bay. The basalt blobs are gone. An aerial scan of
+  every island found no blob buildings. Distance flats are off and the haze is
+  thinner, so far blocks keep their windows.
+- Rain: world-space drops on the real roofs, wet ground with a sky sheen,
+  lamp streaks and rings, rings and dimples on the water, and a pause-menu
+  switch that persists (verified live: on, off, off after reload).
+- Performance (Iris Xe): summit and glide 16.7 ms median. Street level is
+  GPU-bound at about 33 ms (about 1.6M triangles; measured 36 ms GPU at full
+  level and about 28 ms without MSAA). Whole-block culling saved about 3 ms of
+  main-thread time per frame; the governor now tries a lighter level when
+  smaller frames buy nothing. Street-level 60 fps needs occlusion culling of
+  the near district geometry.
+- Startup is about 49 s locally (52 s live), up from 40 s, mostly from
+  building the restored outer city.
+- Verified: 184 unit tests; the full Chrome suite locally and against the live
+  site (14/16 street grapple anchors, all five bridges, summon, drive, exit,
+  eject, map, pause, mobile layout), with no console or HTTP errors.
 
 # VANTA • Nightfall
 
