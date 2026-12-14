@@ -1,0 +1,23 @@
+# Lessons
+
+## When a reference is the quality bar, fork it (2026-12-14)
+- **Correction:** v1 reimplemented swing's ideas in a simpler procedural city and hero. The
+  user found the player model, city realism and feel not good enough, and asked for swing's
+  exact city and controls.
+- **Rule:** when the user names an open-source reference as the bar and its licence allows it
+  (swing is MIT), start from a fork and change the look. Don't rebuild a lesser copy.
+  Preserve the reference's controls exactly; add new actions only on unused inputs.
+- **Rule:** keep attribution: the upstream copyright in LICENSE, the upstream licence file, and
+  a credit in the README and the in-game credit line.
+
+## swing-specific gotchas
+- `motor.cast(a, b, r, false)` returns the distance to the first hit in metres, not a fraction.
+  A clear segment returns its own length.
+- Open-ended cylinder or cone meshes drawn as light (additive or `ctx.beam`) get dashed ink
+  rims from the finish pass. Use camera-facing billboard shafts instead.
+- Thin, far-away additive quads (light trails) can be inked as dark lines. Fade them out with
+  distance.
+- On Windows (ANGLE/D3D), a 27-iteration nested loop in a fragment shader (3D Voronoi) froze the
+  tab while compiling. Use value noise.
+- The finish pass treats alpha 0 as the player figure. Effects must preserve destination alpha
+  (`ctx.beam` / `ctx.mark`, or `blendSrcAlpha=Zero`, `blendDstAlpha=One`).
