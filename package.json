@@ -1,19 +1,38 @@
 {
   "name": "vanta",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "An open-world grapple, swing and glide game in a neo-noir future city.",
+  "description": "VANTA: Neo City. A neo-noir web-swinging, gliding and jet-boosting game in a painted city under a red sky. Forked from swing.",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5317",
+    "hero": "python scripts/hero.py art/hero.glb",
+    "pack": "node scripts/pack.mjs",
+    "sound": "node scripts/sound/record.mjs",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 5318"
+    "dev": "npm run build && npm run preview --",
+    "preview": "node scripts/static.mjs",
+    "test:activity": "node --test \"test/*.test.mjs\"",
+    "test:footing": "vite build --mode capture && node scripts/replay.mjs --footing --size 800x450",
+    "test:course": "vite build --mode capture && node test/course.mjs",
+    "capture": "vite build --mode capture"
   },
   "dependencies": {
+    "@fontsource/barlow": "5.2.6",
+    "@fontsource/barlow-condensed": "5.2.6",
+    "meshoptimizer": "^1.3.0",
     "three": "0.180.0"
   },
   "devDependencies": {
-    "vite": "7.2.2"
+    "@breezystack/lamejs": "^1.2.7",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "playwright-core": "^1.56.1",
+    "sharp": "^0.35.6",
+    "vite": "^7.2.2"
   }
 }

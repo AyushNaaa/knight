@@ -1,4 +1,8 @@
 node_modules/
 dist/
-*.log
+out/
+!out/.keep
+.wrangler/
+__pycache__/
 .DS_Store
+*.log

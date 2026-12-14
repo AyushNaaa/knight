@@ -1,4 +1,3 @@
-// Adapted from swing (https://github.com/earthtojake/swing), (c) 2026 Thompson Labs LLC, MIT License.
 import { Vector3 } from 'three'
 
 const R = .35, H = 1.69, STEP = .235, SKIN = .0001

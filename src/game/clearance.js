@@ -1,4 +1,3 @@
-// Adapted from swing (https://github.com/earthtojake/swing), (c) 2026 Thompson Labs LLC, MIT License.
 import {Vector3,MathUtils} from 'three'
 
 const {clamp,smoothstep}=MathUtils

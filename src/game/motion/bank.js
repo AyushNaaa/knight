@@ -1,9 +1,8 @@
-// Adapted from swing (https://github.com/earthtojake/swing), (c) 2026 Thompson Labs LLC, MIT License.
 import { Vector3, MathUtils } from 'three'
 
 const { clamp } = MathUtils
 
-const rideable = s => !s.dynamic && s.grip && s.player && (!s.r || s.r >= 2) && s.h >= 2.5 &&
+export const rideable = s => !s.dynamic && s.grip && s.player && (!s.r || s.r >= 2) && s.h >= 2.5 &&
   (s.tag === 'building' || s.tag === 'bridgewall' ||
     s.tag === 'pier' && Math.min(s.w,s.d) >= 2.5 && s.h > 6)
 

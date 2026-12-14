@@ -1,4 +1,3 @@
-// Adapted from swing (https://github.com/earthtojake/swing), (c) 2026 Thompson Labs LLC, MIT License.
 // Local +Z turns towards +X with positive yaw. Keep cached bounds and trig
 // on our own records so a query never mutates world or traffic data.
 const CELL = 12

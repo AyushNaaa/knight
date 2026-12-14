@@ -1,82 +1,128 @@
 import * as T from 'three'
-import { skyGLSL } from './common.js'
 
-// The dome: crimson smog, torn black cloud, a pale moon printed in dots.
-export function createSky(shared) {
-  const material = new T.ShaderMaterial({
-    uniforms: shared,
-    depthWrite: false,
-    depthTest: false,
-    side: T.BackSide,
-    vertexShader: /* glsl */`
-      varying vec3 vDir;
+export function firmament(ctx,sky){
+  const mat=new T.ShaderMaterial({
+    name:'Hour of the swifts',
+    uniforms:{...ctx.u,night:ctx.u.dusk,dye:{value:sky},leeward:{value:ctx.art.east??sky}},
+    vertexShader:`
+      varying vec3 direction;
       void main(){
-        vDir=normalize(position);
-        // Rotation only: the dome never moves relative to the eye.
+        direction=position;
         vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
         gl_Position=p.xyww;
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+        gl_Position.z=0.;
+        #endif
       }`,
-    fragmentShader: /* glsl */`
-      precision highp float;
-      ${skyGLSL}
-      uniform float uFlash;
-      varying vec3 vDir;
+    fragmentShader:`
+      uniform float time,night,paint;
+      uniform sampler2D dye,leeward;
+      uniform vec3 sun;
+      varying vec3 direction;
+      float skySeed(vec3 p) {
+        p=fract(p*vec3(.1142,.1031,.1227));
+        p+=dot(p,p.yzx+29.17);
+        return fract((p.x+p.y)*p.z);
+      }
+      float skyNoise(vec2 p){
+        vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        float a=skySeed(vec3(i,1.)),b=skySeed(vec3(i+vec2(1.,0.),1.));
+        float c=skySeed(vec3(i+vec2(0.,1.),1.)),d=skySeed(vec3(i+1.,1.));
+        return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+      }
+      float smog(vec2 p){
+        float v=0.,a=.55;
+        for(int i=0;i<5;i++){v+=a*skyNoise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}
+        return v;
+      }
+      vec3 twilight(vec3 d,float h) {
+        if(h<.074)return vec3(0.);
+        vec3 field=d*148.;
+        vec3 cell=floor(field);
+        float spark=skySeed(cell);
+        vec3 b=fract(field)-.5;
+        float pin=1.-smoothstep(.032,.122,length(b));
+        float light=pin*smoothstep(.9,.996,spark)*smoothstep(.076,.345,h);
+        vec3 lunar=normalize(vec3(.692,.246,.761));
+        vec3 dl=d-lunar;
+        float dist=length(dl);
+        float glow=.2*exp(-dist*7.)+.3*exp(-dist*30.);
+        vec3 sphere=dl/.035;
+        sphere-=lunar*sqrt(max(0.,1.-dot(sphere,sphere)));
+        float lit=smoothstep(-.09,.12,dot(sphere,sun));
+        float bands=sin(1620.*dl.x+3070.*dl.y)*.023+cos(892.*dl.z-1051.*dl.y)*.037;
+        float face=(1.-smoothstep(.034,.036,dist))*(.25+(.8+bands)*lit);
+        return vec3(.9,.35,.45)*(glow*1.6+light*.5)+vec3(1.3,1.12,1.1)*face;
+      }
       void main(){
-        vec3 d=normalize(vDir);
-        vec3 c=skyColor(d);
-        // Torn cloud decks: flattened fbm on a plane above the city.
-        float y=max(d.y,0.);
-        vec2 uv=d.xz/(y+.09);
-        vec2 drift=vec2(uTime*.004,uTime*.0015);
-        float n=fbm(uv*.55+drift);
-        float n2=fbm(uv*1.7-drift*2.+n*.6);
-        float cloud=smoothstep(.48,.78,n*.7+n2*.45)*smoothstep(0.,.08,y)*(1.-smoothstep(.55,.95,y));
-        // The moon.
-        float md=dot(d,uMoonDir);
-        float ang=acos(clamp(md,-1.,1.));
-        float R=.07;
-        vec3 moonCol=vec3(0.);
-        if(ang<R*1.02){
-          vec3 t1=normalize(cross(uMoonDir,vec3(0.,1.,0.)));
-          vec3 t2=cross(t1,uMoonDir);
-          vec2 q=vec2(dot(d,t1),dot(d,t2))/R;
-          float rr=length(q);
-          float disc=1.-smoothstep(.97,1.,rr);
-          float z=sqrt(max(0.,1.-rr*rr));
-          vec3 nrm=vec3(q,z);
-          // Lit from the lower right, like a stage light.
-          float shade=clamp(dot(nrm,normalize(vec3(.55,-.25,.8))),0.,1.);
-          float craters=fbm(q*3.3+3.)*.6+fbm(q*9.)*.3;
-          // Halftone the terminator.
-          vec2 g=mat2(.7071,.7071,-.7071,.7071)*gl_FragCoord.xy/4.;
-          float dotv=length(fract(g)-.5);
-          float tone=shade*(.75+.35*craters);
-          float printed=step(dotv,.55*sqrt(tone))*.85+tone*.15;
-          moonCol=vec3(1.,.84,.78)*(.18+1.35*printed)*disc;
-          c=mix(c,moonCol,disc);
-        }
-        // Halo around the moon.
-        c+=vec3(1.,.35,.2)*pow(max(md,0.),900.)*1.4+vec3(1.,.2,.1)*pow(max(md,0.),40.)*.25;
-        // Clouds: black bodies with red-hot rims toward the moon.
-        float rimLight=pow(max(md,0.),6.)*1.4+.25;
-        vec3 body=vec3(.05,.006,.01)+c*.18;
-        float edge=smoothstep(.0,.25,cloud)*(1.-smoothstep(.25,.75,cloud));
-        c=mix(c,body,cloud*.92);
-        c+=vec3(1.,.18,.06)*edge*rimLight*.55;
-        // Lightning inside the cloud deck.
-        if(uFlash>.001){
-          float bolt=smoothstep(.2,.8,cloud+.3*fbm(uv*3.+uTime))*uFlash;
-          c+=vec3(.8,.75,1.2)*bolt*2.2+vec3(.35,.3,.6)*uFlash*smoothstep(.0,.5,y)*.6;
-        }
-        // Faint stars high up, mostly drowned by the city.
-        vec2 sg=d.xz/(d.y+.4)*220.;
-        float star=step(.9975,hash12(floor(sg)))*smoothstep(.45,.9,y)*(1.-cloud);
-        c+=vec3(.9,.8,1.)*star*.6;
-        gl_FragColor=vec4(c,1.);
-      }`
+        vec3 ray=normalize(direction);
+        vec2 east=ray.xz/max(length(ray.xz),.001);
+        float arc=atan(east.x,-east.y);
+        float height=asin(clamp(ray.y,-1.,1.));
+        float glowDir=dot(east,normalize(sun.xz));
+        float west=smoothstep(-.29,.66,glowDir);
+        float starward=dot(ray,normalize(vec3(sun.x,.156,sun.z)));
+        float h=smoothstep(-.12,.94,height);
+        // The two paintings meet along a soft crescent that follows the sun.
+        // Let the highest cirrus slide just a little faster than the cloud bank.
+        float u0=.414+arc*.229+.016*sin(.025*time)*(1.+h);
+        float v0=.136+.90*(1.-exp(-3.76*max(-.08,height)))+.017*sin(4.*arc+.022*time);
+        vec2 unroll=vec2(u0,clamp(v0,.015,.996));
+        float skyway=atan(-east.x,east.y);
+        vec2 u2=vec2(.445+.224*skyway+.027*sin(.018*time),clamp(.014+1.32*height,.015,.997));
+        vec3 back=texture2D(leeward,u2).rgb;
+        float cloud=dot(back,vec3(.31,.56,.13));
+        vec3 direct=texture2D(dye,unroll).rgb;
+        vec3 celadon=mix(vec3(.96,.674,.68),vec3(.239,.292,.585),smoothstep(-.02,.83,height));
+        vec3 cool=mix(celadon,back*vec3(.92,.934,1.03)+vec3(.07,-.021,.028),.78);
+        vec3 zenith=vec3(.117,.167,.406);
+        direct=mix(direct,zenith,smoothstep(.382,.88,height));
+        vec3 air=mix(cool,direct,west);
+        air=mix(air,zenith,smoothstep(.817,1.445,height));
+        float clouds=(mix(cloud,dot(direct,vec3(.31,.56,.13)),west)-.45)*(1.-smoothstep(.54,1.05,height));
+        float nightPhase=max(0.,glowDir);
+        // The city lights a low red ceiling: hot magenta at the horizon,
+        // crimson overhead, the cloud bank lit from below.
+        float lift=smoothstep(-.06,.5,height);
+        vec3 evening=mix(vec3(.95,.12,.26),vec3(.42,.025,.07),smoothstep(-.02,.16,height));
+        evening=mix(evening,vec3(.12,.008,.03),smoothstep(.16,.75,height));
+        evening+=vec3(.35,.05,.09)*pow(nightPhase,3.)*(1.-lift);
+        // Banks of smog, procedural so they wrap the whole dome: dark tops,
+        // undersides lit pink by the streets.
+        vec2 dome=ray.xz/(max(ray.y,0.)+.16)*vec2(.55,1.6)+vec2(.006*time,0.);
+        float puff=smog(dome*1.15);
+        float under=smog(dome*1.15+vec2(.0,.09));
+        float bank=smoothstep(.42,.78,puff)*smoothstep(-.02,.06,height)*(1.-smoothstep(.55,.95,height));
+        float glowUnder=clamp((puff-under)*3.5+.35,0.,1.);
+        evening=mix(evening,mix(vec3(.13,.01,.035),vec3(.85,.16,.3),glowUnder*(1.-lift*.6)),bank*.85);
+        evening+=vec3(.22,.02,.07)*smoothstep(.3,.9,smog(dome*3.1))*(1.-h)*(1.-bank);
+        if(night>.001)evening+=twilight(ray,height);
+
+        // A narrow peach wash still catches the underside of the cloud bank.
+        float horizonLight=smoothstep(-.08,.038,height)*(1.-smoothstep(.066,.558,height));
+        float key=smoothstep(.06,.24,height);
+        float rose=(1.-.83*west)*horizonLight;
+        float warmth=clamp(.51+2.1*(back.r-back.b),.0,1.);
+        vec3 blush=(mix(vec3(.135,-.068,-.067),vec3(.183,-.115,-.126),warmth)*rose+
+          (.35+.45*west)*vec3(.089,-.043,-.054)*horizonLight);
+        air+=.83*blush*(.94-.34*key);
+        air=mix(air,evening,night);
+        float disc=1.-smoothstep(.000115,.000148,1.-starward);
+        vec3 sunset=exp((starward-1.)*19.)*vec3(.223,.117,.068)
+          +exp((starward-1.)*85.)*vec3(.406,.195,.055)
+          +exp((starward-1.)*570.)*vec3(.531,.34,.116);
+        air+=(sunset+disc*vec3(1.88,1.70,1.27))*(1.-night);
+        vec3 real=mix(vec3(.982,.716,.572),vec3(.29,.47,.73),smoothstep(-.04,.65,height));
+        real+=vec3(.9,.65,.37)*(pow(max(0.,starward),70.)+disc);
+        air=mix(real*(1.-.66*night),air,paint);
+        air=mix(air,mix(vec3(.26,.227,.446),vec3(.3,.03,.08),night)*(1.-.4*night),1.-smoothstep(-.16,.012,height));
+        gl_FragColor=vec4(air,1.);
+      }`,
+    side:T.BackSide,depthWrite:false
   })
-  const mesh = new T.Mesh(new T.SphereGeometry(100, 48, 24), material)
-  mesh.frustumCulled = false
-  mesh.renderOrder = -100
-  return mesh
+  const shell=new T.Mesh(new T.SphereGeometry(10,40,22),mat)
+  shell.name='Evening sky'
+  shell.frustumCulled=false
+  shell.renderOrder=1000
+  ctx.scene.add(shell)
 }
