@@ -199,6 +199,22 @@ export const wetGround=/* glsl */`
       vec3 skyR=mix(vec3(.05,.008,.02),vec3(.55,.05,.13),clamp(R.y*1.6,0.,1.));
       lit=mix(lit,lit*.6,soak);
       lit+=skyR*fres*soak*.85;
+      // Lamps and neon smear into long vertical streaks on the wet ground.
+      if(dist<80.){
+        vec3 Rg=reflect(-eye,vec3(0.,1.,0.));
+        vec2 hR=normalize(Rg.xz+1e-5);
+        for(int i=0;i<6;i++){
+          if(i>=lightCount)break;
+          vec3 L=lantern[i].xyz-site;
+          float d2=dot(L,L);
+          vec3 dl=L*inversesqrt(d2+.001);
+          float side=1.-dot(hR,normalize(dl.xz+1e-5));
+          float rise=Rg.y-dl.y;
+          float streak=exp(-side*side*6.e6)*exp(-rise*rise*14.);
+          vec3 lamp=min(flare[i].rgb*flare[i].w,vec3(2.));
+          lit+=lamp*streak*soak*(.04+.2*fres)*(1.-smoothstep(40.,80.,dist));
+        }
+      }
       if(dist<23.){
         ${rainRings}
         lit+=vec3(.75,.42,.55)*crest*.2*level;
