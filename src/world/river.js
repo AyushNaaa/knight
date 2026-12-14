@@ -11,6 +11,7 @@ import { schooner } from './river/schooner.js'
 import { dredge } from './river/dredge.js'
 import { maintenance } from './river/launch.js'
 import { tram } from './tram.js'
+import { waterAt } from './atlas.js'
 
 const level = -22.2
 
@@ -84,7 +85,7 @@ function markers(ctx) {
 
 export function river(ctx) {
   if (ctx.crossing===true) {
-    ctx.waterAt = (x,z) => z > -662 && z < -135
+    ctx.waterAt = ctx.archipelago ? waterAt : (x,z) => z > -662 && z < -135
     const first=ctx.scene.children.length
     dock(ctx)
     schooner(ctx)

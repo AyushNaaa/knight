@@ -1,0 +1,325 @@
+import {routes} from './crossings.mjs'
+// Compare a served build using Chrome's default GPU and the same viewport each run.
+import {chromium} from 'playwright-core'
+import {existsSync, mkdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const [url='http://127.0.0.1:4277/',label='current']=process.argv.slice(2)
+const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe'
+const browser=await chromium.launch({executablePath:process.env.CHROME||(existsSync(chrome)?chrome:undefined),
+  args:['--enable-webgl','--enable-unsafe-swiftshader','--disable-background-timer-throttling'],headless:true})
+const file='out/shots/'+label+'/'
+mkdirSync(file,{recursive:true})
+const devices=process.argv.includes('--devices')
+const p=await browser.newPage(devices?{hasTouch:true,isMobile:true,viewport:{width:390,height:844}}:
+  {viewport:{width:1280,height:720}})
+if(devices)await p.addInitScript(()=>{
+  // An already connected standard pad, including the browser polling path.
+  const pad={mapping:'standard',connected:true,index:0,axes:[0,0,0,0],buttons:Array.from({length:16},()=>({pressed:false,value:0}))}
+  Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+  window.testPad=pad
+})
+const errors=[]
+p.on('pageerror',e=>{errors.push(e.message);console.error(e)})
+p.on('console',m=>{if(['warning','error'].includes(m.type())&&!m.text().includes('Program Info Log'))console.log(m.text().slice(0,1400))
+  if(m.type()==='error')errors.push(m.text())})
+p.on('response',r=>{if(!r.ok())console.warn('HTTP',r.status(),r.url())})
+const shot=name=>p.screenshot({path:file+name+'.jpg',type:'jpeg',quality:94,timeout:60000})
+try{
+ const start=Date.now()
+ await p.goto(url+'?debug',{waitUntil:'domcontentloaded',timeout:90000})
+ await p.waitForSelector('#dawn.ready,#dawn.error',{state:'attached',timeout:210000})
+ console.log('Startup',Date.now()-start,await p.locator('#dawn-message').textContent())
+ assert.equal(await p.locator('#dawn.error').count(),0)
+ await p.waitForFunction(()=>window.vanta?.game?.t>1,null,{timeout:60000})
+ await shot('summit')
+ if(label!=='baseline'){
+   const report=await p.evaluate(()=>{
+     const {ctx}=vanta, {wilds,neo,horizon}=ctx
+     return {lanterns:horizon.lanterns.length,headlands:horizon.headlands,gardens:wilds.gardens,falls:wilds.falls.length,
+       trees:wilds.trees,bushes:wilds.bushes,bats:wilds.bats,robots:wilds.robots,loaded:ctx.fauna.loaded,dragons:neo.dragons.length,airships:neo.ships.length,
+       skyCars:neo.cars}
+   })
+   console.log('World',report)
+   assert.ok(report.loaded&&report.bats&&report.robots)
+   assert.ok(report.lanterns&&report.falls&&report.dragons&&report.trees&&report.bushes)
+ }
+ console.log(await p.evaluate(async()=>{
+   const {ctx,game}=vanta,gl=ctx.renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
+   let last=performance.now(),samples=[]
+   for(let i=0;i<100;i++){
+     await new Promise(requestAnimationFrame)
+     const now=performance.now()
+     samples.push(now-last);last=now
+   }
+   samples.sort((a,b)=>a-b)
+   return {gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown',median:samples[50],p95:samples[95],
+     res:[gl.drawingBufferWidth,gl.drawingBufferHeight],info:ctx.renderer.info.render,position:game.motor.position.toArray()}
+ }))
+ if(devices)await inputs()
+ else if(process.argv.includes('--tour'))await tour()
+ else if(label!=='baseline')await exercise()
+ assert.deepEqual(errors,[])
+}finally{await browser.close()}
+async function exercise(){
+ await p.keyboard.press('p')
+ const paused=await p.evaluate(()=>vanta.game.t)
+ await shot('pause')
+ assert.equal(await p.evaluate(()=>vanta.game.t),paused)
+ await p.keyboard.press('Tab')
+ await shot('map')
+ assert.equal(await p.locator('.ink-route,.race-chip,.race').count(),0)
+ await p.keyboard.press('ArrowRight')
+ assert.ok(await p.locator('.clear').isVisible())
+ await p.keyboard.press('Delete')
+ assert.ok(await p.locator('.clear').isHidden())
+ await p.locator('.chart canvas').click()
+ assert.ok(await p.locator('.clear').isVisible())
+ await p.locator('.clear').click()
+ await p.keyboard.press('Tab')
+ await p.keyboard.press('p')
+ await p.keyboard.down('w')
+ await p.keyboard.down('x')
+ await p.waitForFunction(()=>vanta.game.motor.action.glide)
+ await shot('glide')
+ await frames('glide')
+ await p.screenshot({path:file+'cape.jpg',type:'jpeg',quality:97,
+   clip:{x:40,y:45,width:1200,height:630},style:'body > :not(#scene){visibility:hidden!important}'})
+ await p.keyboard.press('z')
+ await p.waitForFunction(()=>vanta.game.motor.fuel<1)
+ await p.waitForFunction(()=>vanta.game.motor.fuel===1)
+ await p.keyboard.up('w')
+ await p.keyboard.up('x')
+ await p.waitForFunction(()=>!vanta.game.motor.action.glide)
+ const inspect=async(name,pos,yaw=0,pitch=.13)=>{
+   await p.evaluate(async({pos,yaw,pitch})=>{
+     const {game}=vanta
+     await game.car.ready
+     game.reset({position:pos,heading:yaw+Math.PI,view:{yaw,pitch,zoom:6}})
+   },{pos,yaw,pitch})
+   await p.waitForTimeout(430)
+   await shot(name)
+ }
+ const lantern=await p.evaluate(()=>vanta.ctx.horizon.lanterns[0].toArray())
+ await inspect('lantern',[lantern[0],lantern[1]+39,lantern[2]+43],0,.4)
+ await inspect('shore',[1794,142,1303],Math.PI,.16)
+ await inspect('kiln',[1734,325,710],0,.51)
+ await inspect('canal',[1040,100,570],0,.62)
+ await inspect('road',[53,-19.2,802])
+ await p.keyboard.press('b')
+ await p.waitForTimeout(3000)
+ const data=()=>p.evaluate(()=>{const {car,motor}=vanta.game;return [car.mode,car.notice,car.speed,motor.position.toArray()]})
+ console.log('Summon',await data())
+ assert.equal((await data())[0],'drive')
+ await shot('board')
+ await p.keyboard.down('w')
+ await p.waitForFunction(()=>vanta.game.car.speed>6)
+ console.log('Driving',await data())
+ await shot('drive')
+ await frames('drive')
+ const stopped=await data()
+ assert.ok(stopped[3][2]<792)
+ assert.ok(Math.abs(stopped[3][1]+19.2)<.2)
+ await p.keyboard.up('w')
+ await p.keyboard.press('b')
+ await p.waitForTimeout(2500)
+ console.log('Exit',await data())
+ assert.equal((await data())[0],'parked')
+ await shot('exit')
+ await p.keyboard.press('b')
+ await p.waitForFunction(()=>vanta.game.car.mode==='drive')
+ await p.keyboard.down('x')
+ await p.keyboard.press('b')
+ await p.waitForFunction(()=>vanta.game.motor.action.glide&&vanta.game.motor.position.y>-17)
+ await shot('eject')
+ await p.keyboard.up('x')
+ const grapples=await p.evaluate(()=>{
+   const {game}=vanta
+   const trials=[]
+   for(let i=0;i<16;i++){
+     const yaw=i*Math.PI/8
+     game.reset({position:[53,-19.2,802],heading:yaw+Math.PI,view:{yaw,pitch:-.62,zoom:6}})
+     game.step({grip:true},{})
+     const y=game.motor.action.anchor?.y
+     if(y==null)continue
+     for(let j=0;j<72;j++)game.step({grip:true},{})
+     trials.push([y,game.motor.position.y])
+   }
+   return trials
+ })
+ console.log('Cable trials',grapples)
+ assert.ok(grapples.some(([target,y])=>target>0&&y>-10))
+ const gaps=await p.evaluate(()=>{
+   const {motor,car}=vanta.game, from=motor.position.clone(),to=from.clone()
+   const results=[]
+   for(const [x,z,dx,dz] of [[955,109,164,0],[955,479,164,0],[955,997,164,0],[-767,-691,0,571],[1283,-691,0,571]]){
+     let gaps=0
+     for(let i=0;i<=100;i++){
+       const y=-19.2+(dx?5:x<0?23:24)*Math.sin(Math.PI*Math.max(0,Math.min(1,(i/100*(dx+dz)-11)/(dx+dz-22))))**2
+       from.set(x+dx*i/100,y+.5,z+dz*i/100)
+       to.copy(from).y-=1
+       if(motor.cast(from,to,.02,false)>.99)gaps++
+     }
+     results.push(gaps)
+   }
+   return results
+ })
+ console.log('Bridge surface gaps',gaps)
+ assert.deepEqual(gaps,[0,0,0,0,0])
+ await p.keyboard.press('r')
+ await p.keyboard.press('p')
+ await p.setViewportSize({width:390,height:844})
+ await shot('mobile-pause')
+ await p.keyboard.press('Tab')
+ await shot('mobile-map')
+ await routes(p,file+'roads.json')
+}
+
+async function frames(mode){
+ const times=await p.evaluate(async()=>{
+   const t=[]
+   for(let i=0;i<101;i++)t.push(await new Promise(requestAnimationFrame))
+   const dt=t.slice(1).map((v,i)=>v-t[i]).sort((a,b)=>a-b)
+   const renderer=vanta.ctx.renderer,gl=renderer.getContext()
+   return [dt[50],dt[95],gl.drawingBufferWidth,renderer.info.render.calls,renderer.info.render.triangles]
+ })
+ console.log(mode,'median and p95 ms, width, draws, triangles',times)
+}
+
+async function tour(){
+ const reset=async(position,yaw=0,pitch=.13)=>{
+   await p.evaluate(({position,yaw,pitch})=>{
+     vanta.game.reset({position,heading:yaw+Math.PI,view:{yaw,pitch,zoom:6}})
+   },{position,yaw,pitch})
+   await p.waitForTimeout(420)
+ }
+ const stats=()=>p.evaluate(()=>{
+   const {renderer,quality}=vanta.ctx
+   return [performance.memory?.usedJSHeapSize,renderer.info.memory,quality.level,quality.scale]
+ })
+ console.log('Before',await stats())
+ await p.keyboard.press('b')
+ await p.waitForFunction(()=>vanta.game.car.mode==='parked')
+ assert.ok(await p.evaluate(()=>vanta.game.car.position.y<10&&vanta.game.motor.position.y>400))
+ for(const [district,position] of [['Vesper',[-578,-19.2,-842]],['Kiln',[1693,-19.2,802]],['Meridian',[53,-19.2,802]]]){
+   await reset(position)
+   await p.keyboard.press('b')
+   await p.waitForTimeout(2600)
+   const status=await p.evaluate(()=>[vanta.game.car.mode,vanta.game.car.notice,vanta.game.motor.position.toArray()])
+   console.log(district,status)
+   await shot(district)
+   assert.equal(status[0],'drive')
+   await p.keyboard.down('w')
+   await frames(district)
+   await p.keyboard.up('w')
+   await p.keyboard.down('Space')
+   await p.waitForFunction(()=>Math.abs(vanta.game.car.speed)<.5)
+   await p.keyboard.up('Space')
+   await p.keyboard.down('s')
+   await p.waitForFunction(()=>vanta.game.car.speed< -1)
+   await p.keyboard.up('s')
+   await p.keyboard.press('b')
+   await p.waitForFunction(()=>vanta.game.car.mode==='parked')
+ }
+ for(const kind of ['dragons','ships']){
+   const pos=await p.evaluate(k=>vanta.ctx.neo[k][0].mesh.position.toArray(),kind)
+   await reset([pos[0],pos[1]+20,pos[2]+105],0,.15)
+   await shot(kind)
+ }
+ const falls=await p.evaluate(()=>vanta.ctx.wilds.falls)
+ for(const [i,{x,z,top,dx,dz}] of falls.entries()){
+   await reset([x+dx*26,top+5,z+dz*26],Math.atan2(dx,dz),.49)
+   await shot('fall'+i)
+ }
+ for(const [i,position] of [[1049,-17,600],[-217,-17,-388],[1140,-17,1350]].entries()){
+   await reset(position)
+   await p.waitForTimeout(1000)
+   const mode=await p.evaluate(()=>vanta.game.motor.action.mode)
+   console.log('Water',position,mode)
+   await shot('water'+i)
+   assert.equal(mode,'swim')
+ }
+ await p.keyboard.press('r')
+ await p.keyboard.press('p')
+ for(const action of ['toggleEffects','toggleMusic']){
+   const button=p.locator('dialog [data-do="'+action+'"]')
+   const before=await button.textContent()
+   await button.click()
+   assert.notEqual(await button.textContent(),before)
+   await button.click()
+   assert.equal(await button.textContent(),before)
+ }
+ await p.setViewportSize({width:1920,height:1080})
+ for(const mode of ['high','low','auto']){
+   await p.locator('dialog [data-do="quality"]').click()
+   assert.equal(await p.evaluate(()=>vanta.ctx.quality.mode),mode)
+   await p.keyboard.press('p')
+   await frames(mode)
+   await shot(mode)
+   await p.keyboard.press('p')
+ }
+ await p.keyboard.press('p')
+ await p.setViewportSize({width:1280,height:720})
+ for(let i=0;i<12;i++){
+   await p.keyboard.press('r')
+   await p.keyboard.down('w')
+   await p.keyboard.down('x')
+   await p.waitForFunction(()=>vanta.game.motor.action.glide)
+   await p.keyboard.press('z')
+   await p.waitForTimeout(1050)
+   await p.keyboard.up('x')
+   await p.keyboard.up('w')
+   if(i%3===2)console.log('After resets',i+1,await stats())
+ }
+}
+
+async function inputs(){
+ for(const [width,height] of [[390,844],[844,390]]){
+   await p.setViewportSize({width,height})
+   await p.waitForTimeout(400)
+   await shot('touch'+width)
+   const boxes=[]
+   for(const name of ['jump','dive','grip','jet','glide','car']){
+     const button=p.locator('[data-hold="'+name+'"]')
+     const b=await button.boundingBox()
+     assert.ok(b&&b.x>=0&&b.y>=0&&b.x+b.width<=width+1&&b.y+b.height<=height+1,name+' out of view')
+     for(const a of boxes)assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>Math.min(a.width,b.width)*.75,name+' obscured')
+     boxes.push(b)
+   }
+   await p.locator('.pause').tap()
+   await shot('touch-options'+width)
+   await p.locator('dialog article:not(.chart) [data-do="map"]').tap()
+   await p.locator('.chart canvas').tap()
+   assert.ok(await p.locator('.clear').isVisible())
+   await p.locator('.clear').tap()
+   await p.locator('.chart [data-do="map"]').tap()
+   await p.locator('[data-do="resume"]').tap()
+ }
+ await p.locator('[data-hold="jet"]').tap()
+ await p.waitForFunction(()=>vanta.game.motor.fuel<1)
+ const press=i=>p.evaluate(async i=>{
+   const b=testPad.buttons[i]
+   b.pressed=true
+   await new Promise(requestAnimationFrame)
+   await new Promise(requestAnimationFrame)
+   b.pressed=false
+   await new Promise(requestAnimationFrame)
+ },i)
+ await press(8)
+ await p.waitForFunction(()=>vanta.game.state.summit)
+ await press(9)
+ await p.waitForFunction(()=>vanta.game.state.paused)
+ await p.keyboard.press('Tab')
+ await press(15)
+ assert.ok(await p.locator('.clear').isVisible())
+ await press(2)
+ assert.ok(await p.locator('.clear').isHidden())
+ await press(1)
+ await p.waitForFunction(()=>!vanta.game.state.map)
+ if(await p.evaluate(()=>vanta.game.state.paused))await press(9)
+ await p.evaluate(()=>{testPad.axes[1]=-1;testPad.buttons[2].pressed=true})
+ await p.waitForFunction(()=>vanta.game.motor.action.glide)
+ await shot('controller')
+ await press(3)
+ await p.waitForFunction(()=>vanta.game.motor.fuel<1)
+ console.log('Touch controls, rotation, menu and simulated standard controller passed')
+}

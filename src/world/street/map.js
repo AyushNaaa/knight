@@ -29,6 +29,23 @@ export const annex = {
   crossings:Array.from({length:6},(_,i)=>1293+74*i),
   left:avenue(west-1), right:avenue(east+2), top:1280, bottom:1724
 }
+
+// Kiln's north-west bite is the basin of the elevated rail depot.
+// Stepped edges let the avenues end on slips, with open sight lines
+// from the harbour to the twin stacks. right is the last avenue.
+export const kiln=[
+  {left:16,right:28,first:-1,last:0},
+  {left:14,right:28,first:1,last:15},
+  {left:14,right:27,first:16,last:17},
+  {left:15,right:26,first:18,last:18}
+]
+const streets=[...expanded.crossings,...annex.crossings]
+export const streetAt=n=>streets[n+1]
+export const kilnRows=kiln.flatMap(({left,right,first,last})=>
+  Array.from({length:last-first+1},(_,i)=>({
+    left,right,n:first+i,z:streetAt(first+i),end:streetAt(first+i+1)
+  }))
+)
 export const inAnnex = (k,n) => k>=annex.west && k<=annex.east && n>=annex.north && n<=annex.south
 // The inland elevated line runs above the street south of the park.
 const underEl = (j,face) => j===annex.park.south && face==='S' || j===annex.park.south+1 && face==='N'
@@ -187,6 +204,8 @@ export function sidewalks(borough=false) {
   if (borough) for (let j=annex.north;j<=annex.south;j++) for (let k=annex.west;k<=annex.east;k++) {
     if (!inPark(k,j)) block(2,k,j,74*j-29,74*j+25)
   }
+  if (borough) for (const {left,right,n,z,end} of kilnRows) for (let k=left;k<right;k++)
+    block(2,k,n,z+halfRoad(z)+4,end-halfRoad(end)-4)
   return edges
 }
 

@@ -63,6 +63,20 @@ void main() {
   chop=mix(chop,chop*.53+.81*nib+vein.y,mid);
   float brush=mix(.33,1.,paint);
 
+  // Outside the original ferry route, reflect the crimson sky and the
+  // three lamp-lined bridge arches without projecting the old piers.
+  if(p.y> -115. || p.y< -685.){
+    float grazing=1.-smoothstep(.18,1.3,slope);
+    float wave=clamp(.47+.81*stroke+.19*chop,0.,1.);
+    vec3 sea=mix(vec3(.09,.083,.18),vec3(.47,.096,.21),grazing);
+    sea+=vec3(.37,.12,.18)*(wave-.24);
+    sea+=vec3(.58,.39,.42)*smoothstep(.73,.97,wave);
+    float lane=min(abs(p.y-109.),min(abs(p.y-479.),abs(p.y-997.)));
+    float arch=soft((p.x-1056.)*.017)*soft((lane+chop*6.)*.027);
+    sea+=vec3(.89,.045,.13)*arch*wave;
+    gl_FragColor=vec4(mix(sea,air(sea,water),smoothstep(410.,2150.,dist)),1.);
+    return;
+  }
   float angle=dot(sight,normalize(vec2(-sun.z,sun.x)));
   float path=(1.-smoothstep(.25,1.,slope))*smoothstep(.15,.82,dot(sight,normalize(sun.xz)));
   float facing=soft(angle*2.61)*path;
@@ -208,7 +222,7 @@ export function channel(ctx,fleet,buoys,quays) {
     }
   })
   // Modest subdivisions keep near-plane depth stable along a swimmer's back.
-  const surface=new Mesh(new PlaneGeometry(13120,570,84,9),material)
+  const surface=new Mesh(new PlaneGeometry(13120,ctx.archipelago?6000:570,84,ctx.archipelago?96:9),material)
   surface.name='East River'
   surface.rotation.x=-Math.PI/2
   surface.position.set(0,-22.2,-400)

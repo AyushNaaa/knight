@@ -8,7 +8,8 @@ export const ZIP = {
   // A straight zip adds a little pace. Turning with one spends some.
   floor:36, gain:6, cap:66, surge:.32, fall:.6,
   // Perches: how far and how steep a point can be, and the launch off it.
-  near:9, far:64, above:17, below:30, window:.3, late:.2, brisk:30
+  near:9, far:64, above:17, below:30, window:.3, late:.2, brisk:30,
+  haulReach:112, haulHeight:119
 }
 
 // Things too low or too slight to perch on, and street dressing.
@@ -16,9 +17,8 @@ const skip = new Set(['ground','sidewalk','paving','park','yard','awning','canop
   'stoop','step','tread','stairs','trim','casing','chair','seat','bench','table','planter','basket','case',
   'cargo','tripod','telescope','freight','vessel','ship','barge','buoy','spar'])
 
-// A quick pull along a web line. With nothing to land on ahead it is a
-// flat burst the way the player faces. With a ledge, pole or roof edge
-// ahead it carries them to that point, where a timed jump springs off.
+// Two cable moves share the same collision checks. A cast looks for a high
+// lip. A second jump aims for a short, flatter pull to an actual surface.
 export function zipline(geo,body,p,v,action) {
   const origin = new Vector3(), dir = new Vector3(), to = new Vector3(), perch = new Vector3()
   const near = [], spot = new Vector3(), from = new Vector3()
@@ -72,36 +72,39 @@ export function zipline(geo,body,p,v,action) {
 
   // Look along the heading for a place to stand: the near edge of a
   // roof, a tank, a mast, the top of a ledge.
-  function find(heading,fast) {
+  function find(heading,fast,haul=false,pitch=0) {
     const {x,y,z} = p
-    const dx = heading.x, dz = heading.z, reach = ZIP.far
+    const dx = heading.x, dz = heading.z, reach = haul ? ZIP.haulReach : ZIP.far
+    const above = haul ? ZIP.haulHeight : ZIP.above, below = haul ? -5 : ZIP.below
     const ax = x+dx*reach, az = z+dz*reach
     let best = Infinity
     target = null
     for (const s of geo.query(Math.min(x,ax)-14,Math.min(z,az)-14,Math.max(x,ax)+14,Math.max(z,az)+14,
-      near,y-ZIP.below,y+ZIP.above)) {
+      near,y-below,y+above)) {
       if (s.dynamic || !s.player || !s.roof || s.slope || s.stairs || skip.has(s.tag)) continue
-      if (s.maxY < -12.5 || s.maxY > y+ZIP.above || s.maxY < y-ZIP.below) continue
+      if (s.maxY < -12.5 || s.maxY > y+above || s.maxY < y-below) continue
       const slim = Math.min(s.w,s.d)
       // A mast or post has to stand clear of what it is fixed to.
       if (slim < .8 && Math.max(s.w,s.d) < 1.6 && s.h < 2.4) continue
       const at = top(s,x,z,dx,dz)
       const rx = at.x-x, rz = at.z-z
       const ahead = rx*dx+rz*dz, across = Math.abs(rx*dz-rz*dx)
-      if (ahead < ZIP.near || ahead > reach || across > 1.4+.06*ahead) continue
+      if (ahead < (haul ? 2.2 : ZIP.near) || ahead > reach || across > (haul ? 3.2+.095*ahead : 1.4+.06*ahead)) continue
       const rise = at.y-y
       // Too steep a pull, up or down, is a climb or a dive instead.
-      if (rise > 4+.55*ahead || rise < -(6+.9*ahead)) continue
+      if (!haul && (rise > 4+.55*ahead || rise < -(6+.9*ahead))) continue
       // At speed the line is wanted for the burst. Only a point near the
       // level of the flight is worth giving that up for.
       if (fast && rise < -(4+.12*ahead)) continue
-      const cost = across*.5+ahead*.08+Math.abs(rise+4)*.11+(slim < .8 ? -1.5 : 0)
+      const cost = haul ? across*.6+Math.hypot(ahead,rise)*.035+
+        14*Math.abs(Math.atan2(rise,ahead)-clamp(.4-pitch,.15,1.42)) :
+        across*.5+ahead*.08+Math.abs(rise+4)*.11+(slim < .8 ? -1.5 : 0)
       if (cost >= best || !standable(at.x,at.y,at.z)) continue
       // An edge has open air in front of it. A step in a wall does not.
       if (!body.clear(at.x-dx*1.5,at.y+.1,at.z-dz*1.5)) continue
       origin.set(x,y+1.28,z)
       to.set(at.x,at.y+1.2,at.z)
-      if (geo.occluded(origin,to)) continue
+      if (geo.occluded(origin,to,s.id)) continue
       best = cost
       perch.copy(at)
       target = s
@@ -109,40 +112,45 @@ export function zipline(geo,body,p,v,action) {
     return target
   }
 
-  // Begin a zip. Returns the kind: 'point' for a perch, else 'zip'.
-  function start(heading) {
-    --charges
-    wait = ZIP.wait
+  function engage() {
     age = 0
     press = Infinity
     hand = -hand
+    action.hand = hand
+    wait = ZIP.wait
+    --charges
+  }
+
+  function start(heading,haul=false,pitch=0) {
     const speed = Math.hypot(v.x,v.z)
     const along = speed > 1 ? (v.x*heading.x+v.z*heading.z)/speed : 1
     dir.set(heading.x,0,heading.z).normalize()
     entry = speed
-    if (find(dir,speed > ZIP.brisk)) {
+    if (find(dir,speed > ZIP.brisk,haul,pitch)) {
+      engage()
       to.subVectors(perch,p)
       span = to.length()
       pace = clamp(Math.max(v.length(),40)+8,48,78)
-      arrival = span/pace
+      arrival = span/pace+.18
       action.anchor = perch.clone()
-      action.hand = hand
       return 'point'
     }
+    if (haul) return null
     // Keep most of the pace through a turn. A straight zip adds a little,
     // and the line turns part of a fall into travel as it levels out.
     const carried = Math.hypot(speed*(.75+.25*Math.max(0,along)),ZIP.fall*Math.max(0,-v.y))
     burst = clamp(Math.max(ZIP.floor,carried)+ZIP.gain,0,ZIP.cap)
-    // Fix the line to the first real surface ahead, or leave it reaching.
+    // No surface means no thrust and no spent charge.
     origin.copy(p).y += 1.28
     to.copy(origin).addScaledVector(dir,ZIP.reach)
     to.y += 7
     const hit = geo.cast(origin,to,.1,false)
     const length = origin.distanceTo(to)
+    if (hit >= length-.001 || hit < 4) return null
+    engage()
     span = Math.min(hit,length)
     to.sub(origin).multiplyScalar(span/length).add(origin)
     action.anchor = to.clone()
-    action.hand = hand
     return 'zip'
   }
 
@@ -170,8 +178,9 @@ export function zipline(geo,body,p,v,action) {
     // climbed to first, clear of the face below its lip.
     to.y += Math.min(left*.5,1.3+.5*Math.max(0,to.y))
     const distance = to.length()
-    if (distance <= pace*dt*1.05 || age > arrival+.5) return false
-    v.copy(to).multiplyScalar(pace/distance)
+    const reel = pace*(.24+.76*smoothstep(age,0,.23))
+    if (distance <= reel*dt*1.05 || age > arrival+.5) return false
+    v.copy(to).multiplyScalar(reel/distance)
     return true
   }
 
@@ -185,6 +194,7 @@ export function zipline(geo,body,p,v,action) {
 
   // Set the feet on the point. The caller decides between perch and spring.
   function arrive() {
+    if (p.distanceToSquared(perch)>4) return false
     from.copy(p)
     p.copy(perch)
     if (!body.clear(p.x,p.y,p.z)) {

@@ -39,9 +39,9 @@ void main() {
   gl_Position=projectionMatrix*vec4(v,1.);
   float warm=smoothstep(-.4,.86,dot(sun,offset)/max(.01,z));
   vec3 day=mix(vec3(.61,.813,1.18),vec3(1.64,.998,.714),warm);
-  vec3 color=mix(day,vec3(.437,.76,1.31),night);
+  vec3 color=mix(day,vec3(1.32,.095,.137),night);
   if(h<.158)color=vec3(1.32,.36,.39);
-  vec3 accent=h<.26?vec3(1.69,.093,.61):h<.66?vec3(1.92,1.14,.95):vec3(.47,1.09,1.89);
+  vec3 accent=h<.26?vec3(1.69,.093,.61):h<.66?vec3(1.92,1.14,.95):vec3(1.32,.03,.087);
   color=mix(color,accent,.82*burst);
   float fade=smoothstep(2.,6.,-origin.z)*(1.-smoothstep(16.,23.9,z));
   fade*=smoothstep(.28,.84,light)*smoothstep(.085,.31,length(origin.xy)/max(.001,-origin.z));

@@ -1,5 +1,6 @@
 import {manhattan} from './world/manhattan.js'
 import {bridge} from './world/bridge.js'
+import {interchange} from './world/bridge/interchange.js'
 import {river} from './world/river.js'
 import {riverMasts} from './world/masts.js'
 import {blocks} from './world/blocks.js'
@@ -43,10 +44,11 @@ export async function city(ctx,progress){
   ctx.expanded=true
   ctx.borough=true
   ctx.crossing=true
+  ctx.archipelago=true
   const proof=typeof __CAPTURE__!=='undefined'&&__CAPTURE__&&typeof location!=='undefined'
     ? new URLSearchParams(location.search) : null
   const pigments=proof?.has('proof')&&proof.has('originalColors') ? null : palette(ctx)
-  const order=[manhattan,bridge,river,riverMasts,blocks,landmark,street,trees,uptown,rail,foundry,roofs,
+  const order=[manhattan,bridge,interchange,river,riverMasts,blocks,landmark,street,trees,uptown,rail,foundry,roofs,
     links,tank,studio,garden,utility,rigging,details,hoists,loft,vapor,borough,downtown,heights,el,sidewalk]
   ctx.readbacks=[]
   const sent=new WeakSet()

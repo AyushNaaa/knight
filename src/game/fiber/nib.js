@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-// Shared drawing surface for the filament and the little torn-off marks.
+// Shared drawing surface for the cable and the little torn-off marks.
 // Each sample stores its actual position and tangent. Expand across the
 // projected tangent at draw time so that an orbit can also happen on pause.
 const vertexShader = /*glsl*/`
@@ -27,9 +27,9 @@ void main() {
   float offset=(radius+edge+1.)*nib.x;
   stroke=vec4(offset,radius,edge,fiberAngle);
   colorInk=ink;
-  // Only the binding carries a keyline. Keep the functional filament in
-  // the base-material view, leaving the bristles and speed accents out.
-  if(nib.w>0.) colorInk.rgb=mix(vec3(.78,.81,.89),ink.rgb,paint);
+  // Only the binding carries a keyline. Keep the functional cable in
+  // the base-material view, leaving the sparks and speed accents out.
+  if(nib.w>0.) colorInk.rgb=mix(vec3(.39,.34,.33),ink.rgb,paint);
   else colorInk.a*=paint;
   // A trailing accent can otherwise cut across her eyes from a low orbit.
   // Measure in metres on the plane of her face, in this render's camera.
@@ -48,7 +48,7 @@ varying vec4 colorInk;
 varying vec4 stroke;
 void main() {
   // Integrated coverage for highlights narrower than a pixel. One heavier
-  // indigo edge keeps the silver legible against sunlit concrete or sky.
+  // dark edge keeps the silver legible against sunlit concrete or sky.
   float d=abs(stroke.x);
   float coverage=clamp(stroke.y+.5-d,0.,1.)-clamp(.5-stroke.y-d,0.,1.);
   float edge=stroke.z*clamp(.68+.6*stroke.x,.24,1.);
@@ -65,9 +65,9 @@ void main() {
     float key=1.-smoothstep(.0,.33,abs(x+part+.17));
     float turn=smoothstep(.35,1.,abs(x));
     pigment-=relief*(vec3(.214,.15,.037)*turn+vec3(.16,.09,.02)*ridge);
-    pigment+=relief*vec3(.22,.27,.17)*key;
+    pigment+=relief*vec3(.34,.29,.25)*key;
   }
-  pigment=mix(vec3(.105,.065,.218),pigment,coverage/max(a,.001));
+  pigment=mix(vec3(.037,.011,.015),pigment,coverage/max(a,.001));
   gl_FragColor=vec4(pigment,a*colorInk.a);
 }`
 
@@ -79,8 +79,8 @@ export function createNib(ctx) {
     depthTest:true,depthWrite:false,transparent:true,
     side:T.DoubleSide,forceSinglePass:true
   })
-  // Two spools of 187 points, four gestures of nine and up to 28 flecks of three.
-  const stride=15, limit=512
+  // Two spools of 105 points, four gestures of nine and up to 28 flecks of three.
+  const stride=15, limit=352
   const data=new Float32Array(2*limit*stride)
   const vertices=new T.InterleavedBuffer(data,stride).setUsage(T.DynamicDrawUsage)
   const geometry=new T.BufferGeometry()
@@ -89,7 +89,7 @@ export function createNib(ctx) {
   const index=new T.BufferAttribute(new Uint16Array(6*limit),1).setUsage(T.DynamicDrawUsage)
   geometry.setIndex(index)
   const mesh=new T.Mesh(geometry,material)
-  mesh.name='Silverpoint'
+  mesh.name='Steel cable'
   mesh.frustumCulled=false
   mesh.visible=false
   mesh.renderOrder=12

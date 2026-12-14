@@ -33,7 +33,7 @@ const blocks=readdirSync(join(build,'scene')).sort().map(name=>'/scene/'+name)
 const assets=readdirSync(join(build,'assets')).map(name=>'/assets/'+name)
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 assert(blocks.length && blocks.every(path=>/^\/scene\/[a-f0-9]{16}-\d+$/.test(path)))
-assert(assets.every(path=>/\.(?:js|css|woff2?|mp3)$/.test(path)),'Unexpected public asset')
+assert(assets.every(path=>/\.(?:js|css|woff2?|mp3|glb)$/.test(path)),'Unexpected public asset')
 const sizes=new Map(blocks.map(path=>[path,statSync(join(build,path)).size]))
 const hashes=new Map(assets.map(path=>[path,sha(readFileSync(join(build,path)))]))
 const cache=join(homedir(),'.cache/ms-playwright')
@@ -243,36 +243,24 @@ async function moves(page,send,home,jump,grip){
   await page.waitForFunction(([x,,z])=>Math.hypot(qa.eye[0]-x,qa.eye[2]-z)<.5,home)
 }
 
-// The race starts by leaving the summit roof. No key starts the clock: R only
-// puts the player back on the tower, facing the course.
 async function trial(page){
-  const press=key=>page.keyboard.press(key)
-  await press('r')
+  await page.keyboard.press('r')
   await onSummit(page)
-  assert(await page.locator('.ink-route .watch').isHidden(),'Clock shown before the start ring')
-  assert.equal(await option(page,'race').count(),0,'R is the one way back to the summit')
   await page.keyboard.down('w')
-  await page.keyboard.down('e')
+  await page.keyboard.down('x')
   try{
-    await page.locator('.ink-route .watch').waitFor()
-    await page.waitForFunction(()=>/^0 \/ \d+$/.test(document.querySelector('.ink-route .total').textContent))
     await page.waitForFunction(()=>qa.eye[1]<440)
-    const flying=await eye(page)
-    assert(flying[2]<290,'Expected a leap off the summit towards the river')
+    assert((await eye(page))[2]<290)
+    assert.equal(await page.locator('.ink-route,.race-chip').count(),0)
   }finally{
-    await page.keyboard.up('e')
+    await page.keyboard.up('x')
     await page.keyboard.up('w')
   }
-  assert.notEqual(await page.locator('.ink-route time').textContent(),'0:00.00')
   await pause(page)
-  await page.locator('.ink-route').waitFor({state:'hidden'})
-  assert.equal(await option(page,'board').locator('kbd').textContent(),'Tab')
-  assert.equal(await option(page,'reset').locator('span').textContent(),'Restart')
-  // During a run R restarts it: back on the tower, the clock waiting for the ring.
-  await press('r')
+  assert.equal(await option(page,'map').first().locator('kbd').textContent(),'Tab')
+  await page.keyboard.press('r')
   await page.waitForFunction(()=>!document.querySelector('dialog').open&&qa.eye[1]>459)
-  await page.locator('.ink-route .watch').waitFor({state:'hidden'})
-  log('Start ring, two rings by keyboard, timer, pause and restart passed')
+  log('Summit glide, pause and restart passed')
 }
 
 // Link previews read the static HTML only: a large image, and on X a card
@@ -576,7 +564,7 @@ async function mobile(page){
     return {x:Math.round(rect.x+rect.width/2),y:Math.round(rect.y+rect.height/2),id}
   }
   const buttons=()=>Promise.all(['.stick','[data-hold="grip"]','[data-hold="jump"]',
-    '[data-hold="dive"]','.pause','.race-chip'].map((selector,i)=>pad(selector,i+1)))
+    '[data-hold="dive"]','.pause',"[data-hold=glide]"].map((selector,i)=>pad(selector,i+1)))
   const [stick,grip,jump,dive]=await buttons()
   const active=await eye(page)
   const forward={...stick,y:stick.y-60}
@@ -624,14 +612,11 @@ async function mobile(page){
   await page.waitForFunction(t=>qa.time>t+.5,await page.evaluate(()=>qa.time))
   await moves(page,send,await eye(page),wideJump,wideGrip)
   log('Touch zip and corner flick passed in landscape')
-  // The race button beside pause puts the player on the tower. So does the menu.
-  await page.locator('.race-chip').tap()
-  await onSummit(page)
   await page.locator('.pause').tap()
   await option(page,'reset').tap()
   await page.waitForFunction(()=>!document.querySelector('dialog').open&&qa.eye[1]>459)
   assert(await page.locator('.ink-route .watch').isHidden(),'Clock shown before the start ring')
-  log('Touch orbit, pinch, rotation and race controls passed')
+  log('Touch orbit, pinch, rotation and restart passed')
 }
 
 let server

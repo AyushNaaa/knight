@@ -3,9 +3,8 @@ import { Vector3, MathUtils } from 'three'
 const {PI, sin, cos, min, exp, floor} = Math
 const V=()=>new Vector3()
 const ramp=(a,b,x)=>MathUtils.smoothstep(x,a,b)
-const black=[.11,.05,.19], blue=[.25,1.04,1.27], yellow=[1.58,.81,.43], white=[1.45,1.52,1.42]
-const gold=[1.23,.58,.43], lilac=[.89,.84,1.14], sky=[.41,.78,1.17]
-const palette=[white,black,blue,black,yellow,white,black]
+const oxide=[.22,.016,.02], red=[1.44,.04,.046], amber=[1.78,.41,.17], white=[1.65,1.34,1.17]
+const palette=[white,oxide,red,red,amber,white,oxide]
 
 export function createMarks(nib) {
   const flecks=Array.from({length:28},()=>({p:V(),v:V(),dir:V(),age:0,life:0}))
@@ -74,13 +73,13 @@ export function createMarks(nib) {
     // streak before it reaches the camera as it follows the turning heel.
     const stride=at.distanceTo(trail.pos[(slot+6)%7])
     const n=min(frames-1,(heel?2.3:1.9)*(.67+.59*trail.weight),1.57/(.001+stride))
-    const color=heel?gold:sky
+    const color=heel?amber:red
     nib.begin()
     for(let j=0;j<=8;j++) {
       const h=j/8, age=n*h, k=floor(age)
       const prev=(slot+7-k)%7
       const p=point.copy(trail.pos[prev]).lerp(trail.pos[(prev+6)%7],age-k)
-      const tint=j<3?color:lilac
+      const tint=j<3?color:oxide
       const weight=sin(h*PI)**.64*(1.55-h)*(1-ramp(1.3,1.98,at.distanceTo(p)))
       nib.point(p,.0081*weight,tint,(heel?.55:.43)*weight*trail.weight,.41*weight,-1)
     }

@@ -1,24 +1,24 @@
 import { Vector3, MathUtils } from 'three'
 import { createNib } from './fiber/nib.js'
 import { createMarks } from './fiber/marks.js'
+import { clutches } from './fiber/clutch.js'
 
 const {PI, sin, cos, abs, min, max, exp} = Math
 const V=()=>new Vector3()
 const ramp=(a,b,x)=>MathUtils.smoothstep(x,a,b)
 const bell=x=>max(0,1-x*x)**2
-const flight=.10, recoil=.18
-const sea=[.33,1.12,1.29], pearl=[1.22,1.18,1.05]
+const windup=.048, flight=.166, recoil=.176
 
 // Each cuff has an independent spool, so one can be winding in while the
 // other is thrown. Work in the plane normal to the wrist-to-anchor chord.
-function spool(nib,marks,side) {
+function spool(nib,marks,side,hook) {
   const tip=V(), hand=V(), tangent=V(), aside=V(), up=V()
   const speed=V(), change=V(), pull=V(), point=V()
   const ink=[0,0,0]
   const modes=[{p:V(),v:V()},{p:V(),v:V()}]
   let active=false, reach=0, age=0, free=0, tension=0, seed=0, travel=0
 
-  function reset(){ active=false; reach=0 }
+  function reset(){ active=false; reach=0; hook.hide() }
 
   // The first two transverse harmonics respond to impulses at the moving
   // end. The high, taut notes settle quickly. No iterative length solve.
@@ -56,11 +56,11 @@ function spool(nib,marks,side) {
       tension=0
       aside.set(side*cos(yaw),0,-side*sin(yaw))
       for(const {p,v} of modes) { p.setScalar(0); v.setScalar(0) }
-      marks.flick(wrist,tip,speed,'cast')
+      reach=0
     } else if(!target && active) {
       active=false
       free=0
-      marks.flick(wrist,tip,speed,'release')
+      if(reach) marks.flick(wrist,tip,speed,'release')
     }
     if(!active && !reach) return
 
@@ -73,7 +73,7 @@ function spool(nib,marks,side) {
     const length=tangent.length()
     if(length<.08) return reset()
     tangent.multiplyScalar(1/length)
-    // Parallel transport prevents the bristles flipping as the cord goes
+    // Parallel transport prevents the cable twisting as the line goes
     // over the vertical at the bottom of the arc.
     aside.addScaledVector(tangent,-aside.dot(tangent))
     if(aside.lengthSq()<.002) aside.set(0,1,0).cross(tangent).multiplyScalar(side)
@@ -85,8 +85,11 @@ function spool(nib,marks,side) {
       age+=dt
       if(abs(age-flight)<1e-6) age=flight
       tension+=(action.tension-tension)*(1-exp(-29*dt))
-      const p=min(1,age/flight)
-      reach=p*(.46+.54*p+.73*p*(1-p))
+      if(!was) marks.flick(wrist,tip,speed,'cast')
+      // A short tap should still unseat the hook during the wrist lift.
+      const p=.12*min(1,age/windup)+.88*max(0,min(1,(age-windup)/(flight-windup)))
+      const kick=min(1,.274/length)*ramp(0,.024,age)
+      reach=kick+(1-kick)*p*p*(1.38-.38*p)
       if(was<flight && age>=flight) marks.flick(tip,hand,speed,'catch')
     } else {
       const from=free
@@ -95,13 +98,14 @@ function spool(nib,marks,side) {
       if(free>=1) return reset()
       tension*=exp(-21*dt)
     }
+    if(reach===0) return hook.hide()
     travel+=dt
     bend(dt,u.wind.value,length)
     const span=reach*length
     const opacity=1-ramp(.68,.99,free)
     const castTime=age/flight
-    const throwBend=min(3.7,.105*length)*reach*(1-ramp(.45,1.09,castTime))
-    const curl=sin(PI*free)*min(3.5,.12*length)*(1-free*free)
+    const throwBend=min(.21,.009*length)*reach*(1-ramp(.45,1.,castTime))
+    const curl=sin(PI*free)*min(.43,.03*span)*(1-free*free)
     const load=max(0,age-flight)
     const snap=min(1,length/13)*ramp(0,.035,load)*exp(-load*14)
     const close=min(1,span/2.6)
@@ -123,43 +127,27 @@ function spool(nib,marks,side) {
         .addScaledVector(up,.35*arc+curl*q*.57*(.43+cos(twist))+flutter*cos(7*angle+wave))
     }
 
-    // A pair of split hairs lift out of the binding. They part farthest
-    // during the cast and settle into intermittent slivers of reflected sky.
-    for(let strand=0;strand<2;strand++) {
-      const end=min(span,(strand?1.41:3.3)+2.2*off)
-      nib.begin()
-      for(let i=0;i<=40;i++) {
-        const s=i/40, distance=s*end
-        const angle=sin(wave)*.32+distance*3.16+strand*PI+.32*side
-        const taper=sin(PI*s)
-        const tuft=(.025+.061*off)*(strand?.76:1)*close*taper*(1.42-s)
-        const r=tuft*(.68+.32*cos(angle))
-        path(distance/span).addScaledVector(up,r*sin(angle)).addScaledVector(aside,r*cos(angle))
-        nib.point(point,.0023*taper,strand?pearl:sea,
-          opacity*taper*(.58+.24*sin(wave*.65+angle)),.31*taper)
-      }
-      nib.end()
-    }
-    // Spacing tightens at the hand. The gleam runs back down the filament
-    // at the catch, then breaks into uneven, quieter planes of silver.
-    const catchLight=(1-ramp(.08,.22,load))*ramp(.83,1,castTime)
-    const glint=1-load/.15
+    // Carry the rigid clutch at the actual moving end of the cable. The
+    // jaws fan out on approach and fold back against the swivel on return.
+    const deploy=ramp(.44,.94,castTime)*(1-ramp(0,.38,free))
+    hook.point(path(1),tangent,span,deploy)
+    const catchLight=(1-ramp(.05,.21,load))*ramp(.84,1,castTime)
+    const glint=1-load/.16
     nib.begin()
     for(let i=0;i<=104;i++) {
       const s=i/104, q=s*(.19+.81*s), m=span*q
-      const phase=m*1.34+.37*sin(.73*m)+wave*.42
+      const phase=2.3*m+.3*sin(1.8*m)+wave*.42
       const facet=.5+.34*sin(phase)+.16*sin(phase*3+1.7)
-      const accent=bell((facet-.92)/.16)
-      const shine=accent*.36+catchLight*bell((q-glint)/.135)*.75+.52*bell((m-.24)/.16)
-      const silver=.59+.29*facet
-      ink[0]=silver+tint+shine*.74+.46*glow
-      ink[1]=silver+.136+shine+.52*glow
-      ink[2]=1.038-tint*.29+shine*1.13+.6*glow
-      const open=active && age>=flight ? 1 : 1-ramp(.90,1,q)
-      const radius=(.0062+.0042*facet+.0026*shine)*(.45+.55*ramp(0,.18,m))*open*(1+.3*glow)
+      const shine=bell((facet-.92)/.16)*.31+catchLight*bell((q-glint)/.14)*.7
+      const ferrule=1-ramp(.13,.15,m)
+      const steel=.16+.24*facet+shine
+      const red=ferrule*.89+.14*glow+.35*catchLight
+      ink[0]=steel+.13+tint+red
+      ink[1]=steel*.89+.02*red
+      ink[2]=steel*.96+.043*red
+      const radius=.009+.003*facet+.004*ferrule
       path(q)
-      nib.point(point,radius,ink,opacity*(.86+.14*facet),(.61+.19*facet)*open,.46*open,
-        9.7*m+wave*.79+sin(phase))
+      nib.point(point,radius,ink,opacity,.83+.12*facet,.53,95*m+phase)
     }
     nib.end()
   }
@@ -169,7 +157,7 @@ function spool(nib,marks,side) {
 export function createFiber(ctx) {
   const nib=createNib(ctx)
   const marks=createMarks(nib)
-  const reels=[spool(nib,marks,1),spool(nib,marks,-1)]
+  const reels=clutches(ctx).map((hook,i)=>spool(nib,marks,i?-1:1,hook))
   function reset() {
     for(const reel of reels) reel.reset()
     marks.reset()

@@ -36,6 +36,9 @@ function horizon(sections){
 }
 
 export function distance(ctx,atlas,washes,tiles){
+  // The old scenery shell occupies the same ground as the east basin,
+  // including the new bridgeheads. The full city now ends at the quays.
+  if(ctx.borough && ctx.crossing)return
   if(ctx.borough===true)return outskirts(ctx,atlas,washes,tiles)
   const front=frontage(atlas,washes)
   const material=distanceLight(ctx)

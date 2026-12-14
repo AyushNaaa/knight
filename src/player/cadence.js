@@ -13,13 +13,14 @@ import { createFlow, TWOS } from './flow.js'
 
 const ones = .07
 
-// Always on. ?twos=0 turns it off for one visit, to compare.
+// Keep armor, moving cable and cape synchronized with the 60 Hz motor.
+// ?twos=1 still allows the original held drawing cadence.
 function stored() {
   try {
     const query = new URLSearchParams(globalThis.location?.search ?? '').get('twos')
     if (query != null) return query !== '0' && query !== 'off'
   } catch {}
-  return true
+  return false
 }
 
 // Shared by every figure. Off, every frame is a new drawing whatever the run is doing.

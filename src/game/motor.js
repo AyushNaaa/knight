@@ -12,9 +12,7 @@ import { tether } from './motion/tether.js'
 import { stance } from './motion/stance.js'
 import { wallRun } from './motion/wallrun.js'
 
-// Bumped whenever a change to the movement would alter a timed run. Each
-// leaderboard row records the version it was set on; boards carry over.
-export const PHYSICS_VERSION = '2.6'
+export const PHYSICS_VERSION = '3.0'
 
 const G = 23.5
 const { clamp } = MathUtils
@@ -40,10 +38,9 @@ const FLICK = {wait:.3, most:1.5, every:.05, settle:.6}
 const wrap = angle => Math.atan2(Math.sin(angle),Math.cos(angle))
 // Wings out: the flight path turns toward the view and gravity trades
 // height for speed along it. Drag is quadratic, so a dive pulled into a
-// glide comes out fast and bleeds back toward a cruise. The jets carry
-// two charges, restored on any landing or wall and one per new swing.
-const GLIDE = {drag:.0016, base:.6, turn:1.6, turnGain:.028, stall:[10,16], min:7, max:110, efficiency:.95, open:23}
-const JETS = {charges:2, push:21, lift:12, ground:27, cool:.35}
+// glide comes out fast. A slow wing has to nose down to recover airspeed.
+const GLIDE = {drag:.0014, base:.8, turn:1.78, turnGain:.022, stall:[10,19], min:7, max:110, efficiency:.96}
+const JETS = {cost:.25, push:11, lift:8, ground:23, cool:.34, delay:1.2, refill:.135}
 
 export function createMotor(ctx) {
   const geo = geometry(ctx,home)
@@ -60,9 +57,14 @@ export function createMotor(ctx) {
     move:null, moveAge:0, flow:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
     cornerLeft:null, cornerRight:null, runWall:null, glide:false, glideAge:0, jetAge:Infinity}
   const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast,
-    jets:JETS.charges, jetMax:JETS.charges}
+    geo,fuel:1,recharge}
   const gdir = new Vector3(), gaim = new Vector3(), gaxis = new Vector3()
-  let jetCool = 0, wasSwing = false
+  let jetCool = 0
+  function recharge(dt) {
+    jetCool = Math.max(0,jetCool-dt)
+    action.jetAge += dt
+    if (action.jetAge > JETS.delay) motor.fuel = Math.min(1,motor.fuel+dt*JETS.refill)
+  }
   const river = waterAt && water(waterAt,feet,p,v,action)
   const canopy = awning(geo,p,v)
   const rope = strand(geo,feet,p,v,action)
@@ -133,7 +135,7 @@ export function createMotor(ctx) {
     action.glide = false
     action.glideAge = 0
     action.jetAge = Infinity
-    motor.jets = JETS.charges
+    motor.fuel = 1
     jetCool = 0
     flick = flickAge = flickTry = settle = action.swivel = drift = 0
     viewHold = lastView = null
@@ -599,14 +601,9 @@ export function createMotor(ctx) {
     let speed = Math.max(speed0,6)
     if (speed0 > .1) gdir.copy(v).divideScalar(speed0)
     else gdir.copy(heading)
-    // Opening the wings bites the air: a slow fall becomes flight at once.
-    if (opening && speed < GLIDE.open) {
-      speed = GLIDE.open
-      gdir.y = Math.max(gdir.y,-.35)
-      gdir.addScaledVector(heading,.6).normalize()
-    }
+    // Repeated deployments must never manufacture kinetic energy.
     const stall = 1-MathUtils.smoothstep(speed,GLIDE.stall[0],GLIDE.stall[1])
-    let nose = clamp(pitch*1.05-.04,-.55,1.25)
+    let nose = clamp(pitch*1.1+.025,-.88,1.36)
     nose = MathUtils.lerp(nose,Math.max(nose,.75),stall)
     gaim.set(heading.x*Math.cos(nose),-Math.sin(nose),heading.z*Math.cos(nose)).normalize()
     const turn = (GLIDE.turn+GLIDE.turnGain*speed)*dt
@@ -617,7 +614,8 @@ export function createMotor(ctx) {
       if (gaxis.lengthSq() < 1e-8) gaxis.set(0,1,0)
       gdir.applyAxisAngle(gaxis.normalize(),turn).normalize()
     }
-    speed += (-G*gdir.y*GLIDE.efficiency-(GLIDE.base+GLIDE.drag*speed*speed))*dt
+    const drag = GLIDE.base+GLIDE.drag*speed*speed+Math.min(angle,1)*speed*.075
+    speed += (-G*gdir.y*(gdir.y>0 ? 1/GLIDE.efficiency : GLIDE.efficiency)-drag)*dt
     speed = clamp(speed,GLIDE.min,GLIDE.max)
     v.copy(gdir).multiplyScalar(speed)
     v.y -= stall*G*.45*dt
@@ -640,7 +638,7 @@ export function createMotor(ctx) {
   function fly(dt,input,grip,pitch) {
     if (runner.on) return wallFly(dt,input,grip)
     if (line === 'corner') return cornerFly(dt,input,grip)
-    if (line) return zipFly(dt,grip)
+    if (line) return zipFly(dt,grip,input.glide)
     if (wantsGlide(input,grip)) return glideFly(dt,input,pitch)
     action.glide = false
     const {dive} = input
@@ -967,12 +965,12 @@ export function createMotor(ctx) {
     action.flow = Math.min(1,action.flow+.25*quality)
   }
 
-  function zipFly(dt,hold) {
+  function zipFly(dt,hold,glide) {
     const point = action.move === 'point'
     const going = point ? zip.travel(dt,tapped) : zip.pull(dt)
     wind(p,v,dt,true,heading)
     const speedIn = flat(v)
-    const {support:floor,side,impact,head} = feet.move(p,v,dt,false,null,false)
+    const {support:floor,side,impact,head} = point && !going ? {} : feet.move(p,v,dt,false,null,false)
     action.touchdown = eta = Infinity
     if (river?.contact()) {
       endLine()
@@ -985,7 +983,7 @@ export function createMotor(ctx) {
       support = feet.below(p.x,p.y+.055,p.z,.11)
       if (!support) return mode('air')
       p.y = support.y
-      if (zip.armed()) return spring(zip.timing())
+      if (zip.armed() || glide) return spring(zip.armed() ? zip.timing() : .8)
       // Passing through with the stick or the line held hops straight
       // off again, without the boost a timed jump earns.
       if (flat(intent) > .3 || hold) return spring(.2)
@@ -1138,12 +1136,8 @@ export function createMotor(ctx) {
     }
     action.catchAge += dt
     action.releaseAge += dt
-    action.jetAge += dt
+    recharge(dt)
     advance(t,dt,input,viewYaw,viewPitch)
-    if (support || action.wall) motor.jets = JETS.charges
-    const swinging = action.mode === 'swing'
-    if (swinging && !wasSwing) motor.jets = Math.min(JETS.charges,motor.jets+1)
-    wasSwing = swinging
     if (support || action.wall || action.anchor || action.mode === 'swim') action.glide = false
     corner.scout(dt,!support && !action.wall && !line && action.mode !== 'swim')
     // The chain is spent by standing around, climbing or a long fall
@@ -1287,6 +1281,21 @@ export function createMotor(ctx) {
     }
 
     walls.approach(support,intent)
+    // A fresh cast prefers visible roofs. A low aim, a corner flick or an
+    // empty skyline leaves the pendulum free to pick a lateral attachment.
+    if (cast && grip && viewPitch < .34 && !input.whip && Math.abs(x)<.8 &&
+        !line && !action.ascent && !runner.on && !action.anchor && zip.ready() &&
+        zip.start(heading,true,viewPitch)) {
+      takeOff(0)
+      pushOff = shoulder = null
+      line = 'point'
+      move(line)
+      action.glide = false
+      fly(dt,input,grip,viewPitch)
+      face(v.x,v.z,dt)
+      platform()
+      return
+    }
     const ready = grip && support && feet.clear(p.x,p.y+.6,p.z)
     if (support && !support.s?.dynamic && (braced >= .17 || ready && flat(v) <= .18) && buffer <= 0 &&
         !blocked && !input.dive && wallWait <= 0 && walls.canvas(intent,G)) {
@@ -1319,9 +1328,8 @@ export function createMotor(ctx) {
       if (lift) takeOff(lift)
     }
     // Jets: a burst of thrust along the view, or a rocket jump from the deck.
-    jetCool -= dt
-    if (input.jetDown && motor.jets > 0 && jetCool <= 0 && !action.lip && action.mode !== 'swim' && !runner.on) {
-      motor.jets--
+    if (input.jetDown && motor.fuel >= JETS.cost && jetCool <= 0 && !action.lip && action.mode !== 'swim' && !runner.on) {
+      motor.fuel -= JETS.cost
       jetCool = JETS.cool
       action.jetAge = 0
       buffer = 0
@@ -1336,28 +1344,27 @@ export function createMotor(ctx) {
         pushOff = shoulder = null
         if (action.glide) {
           gdir.copy(v).normalize()
-          v.addScaledVector(gdir,JETS.push+4)
+          v.addScaledVector(gdir,JETS.push)
         } else {
           const rise = clamp(.45-viewPitch*1.1,-.5,1.2)
           delta.copy(heading).setY(rise).normalize()
           v.addScaledVector(delta,JETS.push)
-          if (v.y < JETS.lift) v.y = Math.max(v.y+JETS.lift,JETS.lift*.8)
+          if (v.y < JETS.lift) v.y = Math.min(v.y+JETS.lift,JETS.lift)
         }
         if (action.mode !== 'air') mode('air')
         leapTime = .31
       }
     }
-    // A jump with nothing underfoot is a web zip: to a perch ahead if
-    // there is one, otherwise a flat burst along the heading.
+    // A second jump asks for a short pull when there's something to catch.
     if (tapped && !support && grace <= 0 && !line && !action.anchor && !action.ascent && !action.lip &&
         !runner.on && leapTime > .22 && eta > .2 && zip.ready()) {
-      buffer = 0
-      ascent.clear()
-      rope.release()
-      pushOff = shoulder = null
       const kind = zip.start(heading)
-      line = kind
-      move(kind)
+      if (kind) {
+        buffer = 0
+        pushOff = shoulder = null
+        line = kind
+        move(kind)
+      }
     }
     if (onFoot(action.mode)) {
       walk(dt,input,grip)

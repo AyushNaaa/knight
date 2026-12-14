@@ -10,7 +10,7 @@ import { framed, fullGame } from './src/card.js'
 const site={
   origin:'https://ayushnaaa.github.io/vanta',
   title:'VANTA: Neo City',
-  description:'Swing, glide and jet through a neo-noir city under a blood-red sky. Free in your browser: explore, or race the clock.',
+  description:'Grapple to the skyline, glide between towers and drive the Sable across three neon islands. Free roam in your browser.',
   image:'share/card.jpg',
   imageAlt:'A black-suited hero glides on red-ribbed wings over a dark city under a red sky.',
   // share/icon-16.png, -32.png, -48.png and -512.jpg
@@ -192,12 +192,10 @@ export default defineConfig(({command,mode})=>{
     envDir:false,
     publicDir:false,
     define:{
-      __SCENE_PARTS__:JSON.stringify(parts),__CAPTURE__:capture,__EDGE__:mode==='edge',__BOARD__:mode==='edge',
-      // Where the game lives and what it is called, for the race's share card.
-      __SITE__:JSON.stringify({origin:site.origin,title:site.title}),
+      __SCENE_PARTS__:JSON.stringify(parts),__CAPTURE__:capture,__EDGE__:mode==='edge',
       // Origin allowed to report play counts, e.g. https://example.com. Empty disables it.
       __PLAY_ORIGIN__:JSON.stringify(mode==='edge'?process.env.PLAY_ORIGIN||'':''),
-      // Get Updates, the email form in the pause menu and on the results card,
+      // Get Updates, the email form in the pause menu,
       // is built in only with SIGNUP=on, posting to SIGNUP_URL. Without it the
       // form and its words are left out of the build.
       __SIGNUP__:signup,

@@ -26,7 +26,7 @@ function avenues(b) {
   const tint=()=>tones[Math.floor(tones.length*rand())]
   for(let n=0;n<=6;n++){
     const z=n===6?-1278:-698-96*n
-    for(const x of [-1044,972])tar(b,x,z,96,14,0x554d57,1,0)
+    for(const x of [-1044,972])if(x<0||n>=4)tar(b,x,z,96,14,0x554d57,1,0)
   }
   for(let k=0;k<=16;k++)tar(b,-939+118*k,-1355,14,72,0x5a5154,-1,0)
   for(let n=0;n<=6;n++) {

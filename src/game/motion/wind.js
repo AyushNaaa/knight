@@ -1,8 +1,35 @@
 import { annex } from '../../world/street/map.js'
+import { limits } from '../../world/atlas.js'
+
+// Each inlet cuts a corner out of the total flight envelope. Resolve the
+// short side of an incoming turn instead of pushing against the seam of
+// two adjacent districts. Reuse the same four planes throughout a step.
+function coast() {
+  const [old,park,port,kiln]=limits
+  const edges=[['x',0,1],['x',0,-1],['z',0,1],['z',0,-1]]
+  function locate({x,z}){
+    let west=old.west,east=kiln.east,north=old.north,south=park.south
+    if(z<port.north && old.east-x>z-port.north)east=old.east
+    else if(x>old.east)north=port.north
+    if(z<kiln.north && port.east-x>z-kiln.north)east=Math.min(east,port.east)
+    else if(x>port.east)north=kiln.north
+    if(z>old.south && x-park.west>old.south-z)west=park.west
+    else if(x<park.west)south=old.south
+    if(z>kiln.south && park.east-x>kiln.south-z)east=park.east
+    else if(x>park.east)south=kiln.south
+    edges[0][1]=west
+    edges[1][1]=east
+    edges[2][1]=north
+    edges[3][1]=south
+    return edges
+  }
+  return locate
+}
 
 // Keep directional input intact at the shoreline and district edges.
 // Slow the outward component without turning the player.
-export function winds({expanded,borough,crossing}) {
+export function winds({expanded,borough,crossing,archipelago}) {
+  const district=archipelago?coast():null
   const east = crossing || borough ? 953 : expanded ? 380 : 219
   const north = crossing || borough ? 1218 : expanded ? 553 : 260
   const base = [
@@ -20,6 +47,7 @@ export function winds({expanded,borough,crossing}) {
   let edges = base
 
   function locate(p) {
+    if(district){ edges=district(p); return }
     if (!inland) return
     const beside = Math.max(inland.west-p.x,p.x-inland.east)
     if (beside < 0) edges = p.z > north ? within : mouth

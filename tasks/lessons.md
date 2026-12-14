@@ -1,5 +1,13 @@
 # Lessons
 
+## Release verification
+- Follow the active renderer through its feature flags. The archipelago uses river/channel.js, so changing only the fallback water mesh leaves the new channels empty.
+- Verify acceleration before an encounter with traffic. Use controlled geometry for collision distances, then check the live streets separately.
+- Check the full cape after deployment as well as the first activation frame.
+
+## Clarified Vanta design
+- Treat the named references as influences for original art, traversal feel and the three-island layout. Preserve the fork's detailed city assets and the player's general silhouette. Measure total area against the baseline, keep the car grounded and retract the cape when idle.
+
 ## When a reference is the quality bar, fork it (2026-12-14)
 - **Correction:** v1 reimplemented swing's ideas in a simpler procedural city and hero. The
   user found the player model, city realism and feel not good enough, and asked for swing's

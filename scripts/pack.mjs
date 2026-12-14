@@ -61,6 +61,9 @@ async function pack(){
   const props=await encode(await io.read('art/props.glb'))
   await writeFile('out/props.glb',props)
   console.log('Props',Math.round(props.length/1024)+' KiB')
+  const car=await encode(await io.read('art/car.glb'))
+  await writeFile('out/car.glb',car)
+  console.log('Car',Math.round(car.length/1024)+' KiB')
 }
 
 await pack()

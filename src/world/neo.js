@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'meshoptimizer/decoder'
 import {aerial} from '../render/aerial.js'
+import {roads, islands, bounds} from './atlas.js'
 
 // The neo city's life above the streets: aerocars streaming along sky lanes,
 // mech dragons circling the skyline, advertising airships, police drones
@@ -45,7 +46,7 @@ uniform float time, night;
 uniform vec3 sun;
 ${aerial}
 // Dark painted metal under a red sky: crimson fill from above, a hard key,
-// pink and cyan rims, then the city's air.
+// white strip lights, crimson edges and the city haze.
 vec3 metal(vec3 base,vec3 N,vec3 V,vec3 p){
   float sky=N.y*.5+.5;
   vec3 c=base*(vec3(.16,.05,.1)+vec3(.35,.06,.12)*sky);
@@ -54,13 +55,17 @@ vec3 metal(vec3 base,vec3 N,vec3 V,vec3 p){
   vec3 H=normalize(sun+V);
   c+=vec3(1.,.55,.65)*smoothstep(.9,.97,dot(N,H))*.35;
   float rim=pow(1.-max(dot(N,V),0.),3.);
-  c+=mix(vec3(.15,.5,1.),vec3(1.,.2,.4),sky)*rim*.45;
+  vec3 R=reflect(-V,N);
+  float strip=smoothstep(.958,.999,abs(dot(R,normalize(vec3(.56,.23,.7)))));
+  c+=vec3(.8,.69,.75)*(strip*.32+rim*.093);
+  c+=mix(vec3(.37,.33,.4),vec3(1.,.043,.074),sky)*rim*.42;
   return c;
 }
 `
 
 const carVertex = /* glsl */`
 attribute float _part;
+uniform float time;
 varying float part;
 varying vec3 vN, vP, tint;
 void main(){
@@ -70,8 +75,19 @@ void main(){
   tint=instanceColor;
   #endif
   mat4 m=modelMatrix*instanceMatrix;
-  vN=normalize(mat3(m)*normal);
-  vec4 w=m*vec4(position,1.);
+  vec3 p=position,n=normal;
+  #ifdef ROTORS
+  if(_part>5.5){
+    float a=.78539816+(_part-6.)*1.57079633;
+    vec2 hub=vec2(sin(a),cos(a))*.58;
+    float spin=time*21.*sign(hub.x*hub.y);
+    mat2 rot=mat2(cos(spin),sin(spin),-sin(spin),cos(spin));
+    p.xz=hub+rot*(p.xz-hub);
+    n.xz=rot*n.xz;
+  }
+  #endif
+  vN=normalize(mat3(m)*n);
+  vec4 w=m*vec4(p,1.);
   vP=w.xyz;
   gl_Position=projectionMatrix*viewMatrix*w;
 }`
@@ -85,10 +101,16 @@ void main(){
   vec3 c;
   if(k==0) c=metal(tint*.55+.05,N,V,vP);
   else if(k==1) c=metal(vec3(.03,.04,.07),N,V,vP)+vec3(.5,.15,.3)*pow(1.-max(dot(N,V),0.),2.)*.6;
-  else if(k==2) c=vec3(3.2,3.,3.4);
-  else if(k==3) c=vec3(3.,.35,.25);
-  else c=mix(vec3(.2,1.6,2.6),vec3(2.6,.3,1.4),step(.5,fract(tint.r*7.)));
-  float glow=k>=2?1.:0.;
+  else if(k==2){
+    #ifdef ROTORS
+    c=mix(vec3(2.9,.024,.07),vec3(3.2,3.,3.4),step(.69,fract(time*2.+tint.g*3.)));
+    #else
+    c=vec3(3.2,3.,3.4);
+    #endif
+  } else if(k==3) c=vec3(3.8,.047,.068);
+  else if(k==4) c=vec3(1.23,.009,.024);
+  else c=metal(k==5?vec3(.34,.32,.34):vec3(.1,.081,.102),N,V,vP);
+  float glow=k>=2&&k<=4?1.:0.;
   vec3 fogged=air(c,vP);
   gl_FragColor=vec4(mix(fogged,max(fogged,c*.65),glow),1.);
 }`
@@ -127,24 +149,28 @@ varying vec3 vN, vP;
 void main(){
   part=_part; spine=_spine; wing=_wing;
   vec3 p=position, n=normal;
-  // Undulate: a wave runs down the spine, growing toward the tail.
-  float s=_spine;
-  float wave=sin(phase*1.1-s*7.)*s*s*2.6;
-  float heave=sin(phase*.9-s*5.5)*(.4+s)*1.1;
+  // Keep all joints on the same centerline. The shoulders carry a slower
+  // heave than the trailing plates and the pinions lag the downstroke.
+  float s=_spine, w=abs(_wing);
+  float delay=(phase*1.1-s*8.);
+  float wave=sin(delay)*s*s*3.9;
+  float heave=sin(phase*.87-s*5.5)*(.44+s)*1.21;
+  if(w>0. && p.y>-.78 && p.z<11.3 && p.z>-12.){
+    float side=sign(_wing);
+    float beat=sin(flap-w*.73)*.55+.14+sin(flap*2.-w*.63)*.072;
+    float a=side*beat*smoothstep(0.,.14,w);
+    float c=cos(a), sn=sin(a);
+    mat2 rotate=mat2(c,sn,-sn,c);
+    vec2 pivot=vec2(side*2.15,1.05);
+    p.xy=pivot+rotate*(p.xy-pivot);
+    n.xy=rotate*n.xy;
+    p.z-=w*w*(1.1-.9*cos(flap));
+  }
   p.x+=wave;
   p.y+=heave;
-  // Beat the wings about the shoulder line, the tips trailing the stroke.
-  float w=abs(_wing);
-  if(w>0.){
-    float side=sign(_wing);
-    float beat=sin(flap)*.55+.12+sin(flap-.7)*.25*w*w;
-    float a=side*beat*smoothstep(0.,.12,w);
-    float px=p.x-side*2.;
-    float c=cos(a), sn=sin(a);
-    p.x=side*2.+px*c-p.y*sn*side*side;
-    p.y=px*sn+p.y*c;
-    n.xy=mat2(c,sn,-sn,c)*n.xy;
-  }
+  // Rotate curved neck and tail normals with the local tangent.
+  float slope=(2.*s*sin(delay)-8.*s*s*cos(delay))*(-3.9/48.5);
+  n.z-=n.x*slope;
   vN=normalize(mat3(modelMatrix)*n);
   vec4 wp=modelMatrix*vec4(p,1.);
   vP=wp.xyz;
@@ -161,12 +187,19 @@ void main(){
   vec3 c;
   if(k==0) c=metal(vec3(.09,.08,.1),N,V,vP);
   else if(k==1) c=metal(vec3(.03,.03,.04),N,V,vP);
-  else if(k==2) c=vec3(4.,.5,.18)*(.8+.2*sin(time*7.));
-  else if(k==3){
-    float panel=smoothstep(.85,.97,abs(sin(vP.x*.9+vP.z*.4)))+smoothstep(.9,.98,abs(sin(vP.z*1.3-vP.x*.2)));
+  else if(k==2) {
+    float pulse=.5+.5*cos(spine*30.-time*3.7);
+    c=vec3(3.1,.024,.047)*(.8+.46*pulse)+vec3(.92,.7,.61)*step(spine,.106);
+  } else if(k==3){
+    // Bind-space veins stay registered to the moving sail.
+    float rib=abs(sin(wing*26.+spine*9.));
+    float webbing=1.-smoothstep(.042,.14,rib);
     float through=pow(1.-abs(dot(N,V)),2.);
-    c=vec3(.16,.01,.03)+vec3(.6,.02,.07)*through+vec3(1.4,.1,.2)*panel*(.4+.3*sin(time*2.+vP.x*.1));
-  } else c=metal(vec3(.12,.1,.12),N,V,vP);
+    float wave=.5+.5*sin(time*2.-abs(wing)*5.4);
+    c=vec3(.135,.008,.014)+vec3(.69,.018,.064)*through;
+    c+=vec3(.891,.024,.033)*(.22*wave+.53*webbing);
+  } else if(k==5) c=metal(vec3(.4,.34,.36),N,V,vP);
+  else c=metal(vec3(.15,.12,.14),N,V,vP);
   // Seen against the sky: keep the silhouette and its lights through the haze.
   vec3 fogged=mix(c,air(c,vP),.42);
   gl_FragColor=vec4(k==2?max(fogged,c*.8):fogged,1.);
@@ -189,49 +222,47 @@ const shipFragment = lit + /* glsl */`
 uniform float channel;
 varying float part;
 varying vec3 vN, vP, vL;
-float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
+float stroke(vec2 p,vec2 a,vec2 b){
+  vec2 r=b-a;
+  float d=length(p-a-r*clamp(dot(r,p-a)/dot(r,r),0.,1.));
+  float width=max(.014,fwidth(d));
+  return 1.-smoothstep(.08-width,.08+width,d);
+}
+float signboard(vec2 p){
+  // VANTA. Each letter is a small set of luminous tubes in local space.
+  float glyph=floor(p.x+.5);
+  vec2 q=vec2(p.x-glyph,p.y);
+  vec2 tl=vec2(-.31,.53), tr=vec2(.31,.53), bl=vec2(-.31,-.53), br=vec2(.31,-.53);
+  vec2 top=vec2(0.,.53),bottom=vec2(0.,-.53);
+  if(glyph==0.)return max(stroke(q,tl,bottom),stroke(q,bottom,tr));
+  if(glyph==1.||glyph==4.)return max(max(stroke(q,bl,top),stroke(q,top,br)),stroke(q,vec2(-.2,-.14),vec2(.2,-.14)));
+  if(glyph==2.)return max(max(stroke(q,bl,tl),stroke(q,tl,br)),stroke(q,br,tr));
+  if(glyph==3.)return max(stroke(q,tl,tr),stroke(q,top,bottom));
+  return 0.;
+}
 void main(){
   vec3 N=normalize(vN), V=normalize(cameraPosition-vP);
   int k=int(part+.5);
   vec3 c;
   if(k==2){
-    // A neon advertisement: scrolling glyph rows and a pulsing frame.
-    vec2 uv=vec2(vL.z*.12+time*.35*(channel>.5?1.:-1.),vL.y*.3);
-    vec2 cell=floor(uv*vec2(2.,1.));
-    float glyph=step(.45,h(cell+floor(time*.5+channel*3.)))*step(.15,fract(uv.x*2.))*step(.2,fract(uv.y));
-    vec3 a=channel<.33?vec3(1.8,.15,.5):channel<.66?vec3(.2,1.4,2.):vec3(2.,.5,.15);
-    float frame=step(2.85,abs(vL.y))+step(8.,abs(vL.z-1.5));
-    c=a*(.25+glyph*.9)+vec3(2.)*frame*.6;
-    c*=.8+.2*sin(time*3.+vL.z);
-  } else if(k==3) c=vec3(3.,.4,.3)*step(.5,fract(time*.8));
+    vec2 p=vec2((1.5-vL.z)*sign(vL.x),vL.y-.3);
+    float lettering=signboard(p*.367+vec2(2.,0.));
+    float edge=max(abs(p.x)/8.36,abs(p.y)/3.05);
+    float border=smoothstep(.93,.96,edge)*(1.-smoothstep(.982,1.,edge));
+    float track=fract(p.x*.221+time*.35+channel);
+    float scan=smoothstep(.76,.96,track)*step(2.212,abs(p.y));
+    vec3 ink=vec3(1.8,.026,.046);
+    vec3 white=vec3(1.61,1.39,1.27);
+    vec3 face=mix(ink,white,step(.5,channel));
+    c=vec3(.079,.003,.007)+face*lettering+mix(white,ink,step(.5,channel))*(border*.61+scan);
+    c*=.94+.06*sin(11.*time+p.y*31.);
+  } else if(k==3) c=vec3(3.8,.027,.041)*(.6+.4*step(.5,fract(time*.8)));
   else if(k==1) c=metal(vec3(.04,.04,.05),N,V,vP);
-  else c=metal(vec3(.12,.1,.13),N,V,vP);
+  else if(k==4) c=metal(vec3(.34,.28,.29),N,V,vP);
+  else if(k==5) c=vec3(1.61,1.37,1.24);
+  else c=metal(vec3(.16,.11,.13),N,V,vP);
   vec3 fogged=mix(c,air(c,vP),.55);
-  gl_FragColor=vec4(k>=2?max(fogged,c*.6):fogged,1.);
-}`
-
-const beamVertex = /* glsl */`
-varying vec3 vN, vP;
-varying float along;
-void main(){
-  along=uv.y;
-  vN=normalize(mat3(modelMatrix)*normal);
-  vec4 w=modelMatrix*vec4(position,1.);
-  vP=w.xyz;
-  gl_Position=projectionMatrix*viewMatrix*w;
-}`
-
-const beamFragment = /* glsl */`
-uniform vec3 tone;
-uniform float strength, flip;
-varying vec3 vN, vP;
-varying float along;
-void main(){
-  vec3 V=normalize(cameraPosition-vP);
-  float edge=pow(abs(dot(normalize(vN),V)),1.5);
-  float fade=pow(mix(along,1.-along,flip),1.4);
-  float a=edge*fade*strength;
-  gl_FragColor=vec4(tone*a,clamp(a,0.,1.));
+  gl_FragColor=vec4(k==2||k==3||k==5?max(fogged,c*.71):fogged,1.);
 }`
 
 const shaftVertex = /* glsl */`
@@ -252,7 +283,7 @@ varying float warm;
 void main(){
   float across=1.-abs(vUv.y-.5)*2.;
   float a=across*across*pow(1.-vUv.x,1.5)*.11;
-  vec3 c=warm>.5?vec3(1.,.78,.84):vec3(.72,.88,1.);
+  vec3 c=warm>.5?vec3(1.,.78,.84):vec3(1.,.096,.14);
   gl_FragColor=vec4(c*a,clamp(a,0.,1.));
 }`
 
@@ -280,7 +311,7 @@ const rainFragment = /* glsl */`
 uniform float night;
 varying float fade;
 void main(){
-  gl_FragColor=vec4(mix(vec3(.5,.5,.6),vec3(.75,.38,.5),night)*fade*.13,fade*.1);
+  gl_FragColor=vec4(mix(vec3(.5,.5,.6),vec3(.72,.2,.27),night)*fade*.13,fade*.1);
 }`
 
 export function neo(ctx, game, props) {
@@ -296,55 +327,61 @@ export function neo(ctx, game, props) {
     motor.cast(a.set(x0, y0, z0), b.set(x1, y1, z1), r, false) >= a.distanceTo(b)-.05
   const roof = (x, z, r=2) => 900 - motor.cast(a.set(x, 900, z), b.set(x, -20, z), r, false)
 
-  // ---- Sky lanes. Straight runs along the grid at several heights, kept
-  // only where a car's width clears every shape along the way.
-  const lanes = []
-  const step = 60
-  for (const y of [46, 70, 98, 135, 185, 240]) {
-    for (const axis of ['x', 'z']) {
-      const across = axis === 'x' ? [-100, 1150] : [-880, 900]
-      const along = axis === 'x' ? [-900, 930] : [-1150, 1180]
-      for (let c=across[0]+rand()*40; c<across[1]; c+=150+rand()*80) {
-        let start = null
-        for (let s=along[0]; s<=along[1]; s+=step) {
-          const p0 = axis === 'x' ? [s, y, c] : [c, y, s]
-          const p1 = axis === 'x' ? [s+step, y, c] : [c, y, s+step]
-          const ok = clear(...p0, ...p1, 5) && clear(p0[0]+(axis==='z'?7:0), y, p0[2]+(axis==='x'?7:0),
-            p1[0]+(axis==='z'?7:0), y, p1[2]+(axis==='x'?7:0), 5)
-          if (ok && start === null) start = s
-          if ((!ok || s+step > along[1]) && start !== null) {
-            const end = ok ? s+step : s
-            if (end-start >= 300) lanes.push({axis, c, y, start, end})
-            start = null
-          }
-        }
-      }
+  // Follow the same street plan as the player map. Two-way lanes are
+  // separated by seven metres, with crossing directions at different
+  // heights. Scan each lane once at startup, then discard short runs.
+  const lanes=islands.map(()=>[])
+  for(const road of roads){
+    const {x1,z1,x2,z2}=road
+    const axis=x1===x2?'z':'x'
+    if(axis==='x'&&z1!==z2)continue
+    const c=axis==='x'?z1:x1
+    const first=axis==='x'?x1:z1, last=axis==='x'?x2:z2
+    const length=last-first
+    if(length<300)continue
+    const district=z2<= -662 ? 1 : x1>1016 ? 2 : 0
+    const y=54+Math.floor(rand()*5)*41+(axis==='x'?17:0)
+    let start=first
+    for(let along=first;along<last;along+=92){
+      const end=Math.min(last,along+92)
+      const open=axis==='x'?clear(along,y,c,end,y,c,5.3):clear(c,y,along,c,y,end,5.3)
+      if(open&&end<last)continue
+      const stop=open?end:along
+      if(stop-start>=300)lanes[district].push({axis,c,y,start,end:stop,order:rand()})
+      start=end
     }
   }
-  lanes.sort(() => rand()-.5)
-  const used = lanes.slice(0, 34)
-  const cars = []
-  for (const lane of used) {
-    const n = 2+Math.floor(rand()*3)
-    for (let i=0; i<n; i++) {
-      const dir = rand() < .5 ? 1 : -1
-      cars.push({lane, dir, offset:rand(), speed:24+rand()*22, side:dir*3.5, bob:rand()*6.28})
+  const used=lanes.flatMap((pool,i)=>pool.sort((a,b)=>a.order-b.order).slice(0,[25,12,17][i]))
+  const cars=[]
+  const paints=[0xce192b,0x18191f,0x3a333a,0x780d18,0x211619,0xd4d0d6,0x781226,0x2e232b]
+  for(const lane of used){
+    const count=Math.min(4,Math.max(1,Math.round((lane.end-lane.start)/590)))
+    for(const dir of [-1,1]){
+      // Shared speed and spacing within a lane prevent overtaking.
+      const start=rand(),speed=24+rand()*22
+      for(let i=0;i<count;i++)cars.push({lane,dir,offset:(start+i/count)%1,speed,
+        side:dir*3.5,bob:rand()*6.28,color:new T.Color(paints[Math.floor(rand()*paints.length)])})
     }
   }
-  const carGeo = props.Aerocar
-  const carMat = new T.ShaderMaterial({name:'Aerocar', uniforms:shared, vertexShader:carVertex, fragmentShader:carFragment})
-  const carMesh = new T.InstancedMesh(carGeo, carMat, cars.length)
-  const paints = [0xc41a2e, 0x1e2330, 0x3a3f4a, 0x6b0f1c, 0x162a40, 0xd4d0d6, 0x0e5c66, 0x2a1036]
-  cars.forEach((car, i) => carMesh.setColorAt(i, new T.Color(paints[Math.floor(rand()*paints.length)])))
-  carMesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  carMesh.frustumCulled = false
-  carMesh.name = 'Sky lanes'
-  scene.add(carMesh)
+  const carMat=new T.ShaderMaterial({name:'Aerocar',uniforms:shared,vertexShader:carVertex,fragmentShader:carFragment})
+  function fleet(geometry,material,count,name){
+    const mesh=new T.InstancedMesh(geometry,material,Math.max(count,1))
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.setColorAt(0,new T.Color(1,1,1))
+    mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+    mesh.frustumCulled=false
+    mesh.name=name
+    mesh.count=0
+    scene.add(mesh)
+    return mesh
+  }
+  const commuters=[fleet(props.Aerocar,carMat,cars.length,'Sky lanes'),
+    fleet(props.AerocarLow,carMat,cars.length,'Sky lanes distant')]
   const streakGeo = new T.PlaneGeometry(1, 1)
   streakGeo.translate(-.5, 0, 0)
   const streaks = new T.InstancedMesh(streakGeo, beam(new T.ShaderMaterial({name:'Light trails', side:T.DoubleSide,
-    vertexShader:streakVertex, fragmentShader:streakFragment})), cars.length*2)
-  const hues = new Float32Array(cars.length*2*4)
+    vertexShader:streakVertex, fragmentShader:streakFragment})), Math.max(cars.length*2,2))
+  const hues = new Float32Array(Math.max(2,cars.length*2)*4)
   for (let i=0; i<cars.length*2; i++) hues[i*4+2] = i%2 ? 1 : 0
   streakGeo.setAttribute('lane', new T.InstancedBufferAttribute(hues, 4))
   streaks.frustumCulled = false
@@ -352,27 +389,46 @@ export function neo(ctx, game, props) {
   scene.add(streaks)
 
   // ---- Mech dragons on wide loops above the skyline.
-  const loop = (cx, cz, rx, rz, base, samples=48) => {
-    const heights = []
-    for (let i=0; i<samples; i++) {
-      const t = i/samples*Math.PI*2
-      heights.push(Math.max(base, roof(cx+Math.cos(t)*rx, cz+Math.sin(t)*rz, 30)+55))
+  const loop=(cx,cz,rx,rz,base,margin)=>{
+    const heights=[]
+    const samples=64
+    const stride=Math.max(rx,rz)*Math.PI/samples
+    for(let i=0;i<samples;i++){
+      const t=i/samples*Math.PI*2
+      // Cover each sample interval as well as the full wing and tail.
+      heights.push(Math.max(base,roof(cx+Math.cos(t)*rx,cz+Math.sin(t)*rz,margin+stride)+12))
     }
-    return {cx, cz, rx, rz, heights}
+    // Distribute climbs across the route. A single crown must never cause
+    // a vertical jump immediately before or after a fly-by.
+    const maxChange=Math.min(rx,rz)*Math.PI*.6/samples
+    for(const dir of [1,-1]){
+      let last=0
+      for(let k=0;k<samples*2;k++){
+        const i=(samples*2+dir*k)%samples
+        last=heights[i]=Math.max(heights[i],last-maxChange)
+      }
+    }
+    return {cx,cz,rx,rz,heights}
   }
-  const heightOn = (path, t) => {
-    const n = path.heights.length, f = ((t/(Math.PI*2))%1+1)%1*n
-    const i = Math.floor(f), w = f-i
-    return path.heights[i%n]*(1-w)+path.heights[(i+1)%n]*w
+  const heightOn=(path,t)=>{
+    const n=path.heights.length, f=((t/(Math.PI*2))%1+1)%1*n
+    const i=Math.floor(f), w=f-i
+    const a=path.heights[i%n], b=path.heights[(i+1)%n]
+    return a+(b-a)*w
   }
-  const dragons = [
-    {path:loop(94, 294, 420, 360, 335), speed:.03, phase:0, scale:1.6},
-    {path:loop(-160, 620, 520, 400, 290), speed:-.036, phase:2.4, scale:1.3}
+  const [mx,mz]=islands[0].label,[vx,vz]=islands[1].label,[kx,kz]=islands[2].label
+  const dragons=[
+    {path:loop(mx,294,420,387,343,67),speed:.013,phase:4.76,scale:2.55},
+    {path:loop(mx-137,mz+215,511,327,269,48),speed:-.016,phase:2.4,scale:1.82},
+    {path:loop(vx,vz,658,261,318,54),speed:-.012,phase:1.12,scale:2.1},
+    {path:loop(kx,kz,461,521,331,64),speed:.014,phase:3.52,scale:2.46}
   ].map(d => {
     const material = new T.ShaderMaterial({name:'Mech dragon', uniforms:{...shared, flap:{value:0}, phase:{value:0}},
       vertexShader:dragonVertex, fragmentShader:dragonFragment})
     const mesh = new T.Mesh(props.Dragon, material)
-    mesh.frustumCulled = false
+    // The deformed wings stay inside the model's conservative sphere.
+    props.Dragon.boundingSphere ??= new T.Sphere(new T.Vector3(),34)
+    props.DragonLow.boundingSphere ??= new T.Sphere(new T.Vector3(),34)
     mesh.scale.setScalar(d.scale)
     mesh.name = 'Mech dragon'
     scene.add(mesh)
@@ -381,14 +437,15 @@ export function neo(ctx, game, props) {
 
   // ---- Airships with advertising screens.
   const ships = [
-    {path:loop(300, -60, 260, 200, 215), speed:.012, phase:1},
-    {path:loop(-420, 620, 300, 220, 240), speed:-.01, phase:3},
-    {path:loop(520, 820, 220, 260, 200), speed:.014, phase:5}
+    {path:loop(mx+260,-60,260,200,215,25),speed:.007,phase:1},
+    {path:loop(mx-460,mz,300,220,240,25),speed:-.006,phase:3},
+    {path:loop(mx+480,mz+186,220,260,200,25),speed:.008,phase:5},
+    {path:loop(vx+290,vz+24,451,199,175,25),speed:-.005,phase:4},
+    {path:loop(kx,kz,246,377,207,25),speed:.006,phase:2}
   ].map((s, i) => {
-    const material = new T.ShaderMaterial({name:'Airship', uniforms:{...shared, channel:{value:i/3+.1}},
+    const material = new T.ShaderMaterial({name:'Airship', uniforms:{...shared, channel:{value:i%2}},
       vertexShader:shipVertex, fragmentShader:shipFragment})
     const mesh = new T.Mesh(props.Airship, material)
-    mesh.frustumCulled = false
     mesh.name = 'Airship'
     scene.add(mesh)
     return {...s, mesh}
@@ -401,14 +458,15 @@ export function neo(ctx, game, props) {
   const shaftMat = beam(new T.ShaderMaterial({name:'Searchlight', side:T.DoubleSide,
     vertexShader:shaftVertex, fragmentShader:shaftFragment}))
   const origins = []
-  for (let tries=0; tries<400 && origins.length<9; tries++) {
-    const x = -850+rand()*1750, z = -100+rand()*1250
+  for (let tries=0; tries<740 && origins.length<14; tries++) {
+    const x=bounds.west+rand()*(bounds.east-bounds.west), z=bounds.north+rand()*(bounds.south-bounds.north)
     const h = roof(x, z, .5)
     if (h < 95 || origins.some(o => Math.hypot(o.x-x, o.z-z) < 220)) continue
     origins.push({x, z, y:h+1, phase:rand()*6.3, rate:.05+rand()*.06, tilt:.3+rand()*.3, warm:rand()<.6})
   }
   const shafts = new T.InstancedMesh(shaftGeo, shaftMat, Math.max(1, origins.length))
-  const shaftTone = new Float32Array(Math.max(1, origins.length))
+  shafts.count = origins.length
+  const shaftTone = new Float32Array(Math.max(8, origins.length))
   origins.forEach((o, i) => shaftTone[i] = o.warm ? 1 : 0)
   shaftGeo.setAttribute('tone', new T.InstancedBufferAttribute(shaftTone, 1))
   shafts.frustumCulled = false
@@ -417,18 +475,14 @@ export function neo(ctx, game, props) {
   const beams = origins
 
   // ---- Police drones patrolling near the player, each with a scan beam.
-  const droneMat = new T.ShaderMaterial({name:'Drone', uniforms:shared, vertexShader:carVertex, fragmentShader:carFragment.replace(
-    'else if(k==2) c=vec3(3.2,3.,3.4);', 'else if(k==2) c=mix(vec3(3.,.2,.2),vec3(.2,.6,3.),step(.5,fract(time*2.+tint.g*3.)));')})
-  const drones = Array.from({length:8}, () => ({p:new T.Vector3(), target:new T.Vector3(), wait:0, yaw:0, ready:false}))
-  const droneMesh = new T.InstancedMesh(props.Drone, droneMat, drones.length)
-  drones.forEach((d, i) => droneMesh.setColorAt(i, new T.Color(.3, i/drones.length, .3)))
-  droneMesh.frustumCulled = false
-  droneMesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  droneMesh.scale.setScalar(1)
-  scene.add(droneMesh)
+  const droneMat=new T.ShaderMaterial({name:'Drone',uniforms:shared,defines:{ROTORS:1},
+    vertexShader:carVertex,fragmentShader:carFragment})
+  const drones=Array.from({length:8},(_,i)=>({p:new T.Vector3(),target:new T.Vector3(),
+    wait:0,yaw:0,ready:false,color:new T.Color(.27,.08+i*.023,.16)}))
+  const patrols=[fleet(props.Drone,droneMat,drones.length,'Patrol'),
+    fleet(props.DroneLow,droneMat,drones.length,'Patrol distant')]
   const scans = new T.InstancedMesh(shaftGeo, beam(new T.ShaderMaterial({name:'Scan beam', side:T.DoubleSide,
     vertexShader:shaftVertex, fragmentShader:shaftFragment.replace('*.11;', '*.2;')})), drones.length)
-  shaftGeo.setAttribute('tone', shaftGeo.getAttribute('tone') ?? new T.InstancedBufferAttribute(new Float32Array(16), 1))
   scans.frustumCulled = false
   scans.instanceMatrix.setUsage(T.DynamicDrawUsage)
   scene.add(scans)
@@ -450,11 +504,27 @@ export function neo(ctx, game, props) {
 
   const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), s = new T.Vector3(1, 1, 1)
   const pos = new T.Vector3(), dir = new T.Vector3(), up = new T.Vector3(0, 1, 0)
-  const hidden = new T.Matrix4().makeScale(0, 0, 0)
+  // Reuse all billboard and instance scratch vectors. Keep the packed
+  // instance arrays contiguous so both LODs can share one material.
+  const xAxis=new T.Vector3(), yAxis=new T.Vector3(), zAxis=new T.Vector3(), tail=new T.Vector3()
+  const groups=[...commuters,...patrols]
+  function instance(mesh,tint){
+    mesh.setMatrixAt(mesh.count,m)
+    mesh.setColorAt(mesh.count++,tint)
+  }
+  function billboard(point,direction,eye,length,width){
+    xAxis.copy(direction)
+    yAxis.subVectors(eye,point).cross(xAxis).normalize()
+    zAxis.crossVectors(xAxis,yAxis)
+    m.makeBasis(xAxis.multiplyScalar(length),yAxis.multiplyScalar(width),zAxis)
+    m.setPosition(point)
+  }
 
   ctx.tick((t, dt, camera, player) => {
     // Cars along their lanes, fading in and out at the ends of each run.
-    cars.forEach((car, i) => {
+    for(const mesh of groups)mesh.count=0
+    streaks.count=0
+    cars.forEach(car=>{
       const {lane} = car
       const length = lane.end-lane.start
       const run = ((car.offset*length + car.dir*car.speed*t) % length + length) % length
@@ -464,30 +534,26 @@ export function neo(ctx, game, props) {
       const bob = Math.sin(t*1.3+car.bob)*.35
       if (lane.axis === 'x') pos.set(along, lane.y+bob, lane.c+car.side)
       else pos.set(lane.c+car.side, lane.y+bob, along)
+      const distance=pos.distanceToSquared(camera.position)
+      if(distance>1200**2||!ctx.inView(pos,22))return
       const yaw = lane.axis === 'x' ? (car.dir > 0 ? Math.PI/2 : -Math.PI/2) : (car.dir > 0 ? 0 : Math.PI)
-      e.set(0, yaw, Math.sin(t*.7+car.bob)*.04)
+      e.set(0, yaw, Math.sin(t*.7+car.bob)*.04, 'YXZ')
       q.setFromEuler(e)
       s.setScalar(grow)
       m.compose(pos, q, s)
-      carMesh.setMatrixAt(i, m)
+      instance(commuters[distance<125**2?0:1],car.color)
+      if(distance>340**2)return
       // Two trails: red behind, white ahead dimmer.
       dir.set(lane.axis === 'x' ? car.dir : 0, 0, lane.axis === 'z' ? car.dir : 0)
       for (let j=0; j<2; j++) {
         const back = j === 1
         const length = back ? 16+car.speed*.35 : 6
-        const tail = pos.clone().addScaledVector(dir, back ? -2.3 : 2.4)
-        tail.y += back ? .7 : .55
-        // A quad along the lane, its long side toward the camera.
-        const xAxis = dir.clone().multiplyScalar(back ? 1 : -1)
-        const toEye = camera.position.clone().sub(tail)
-        const yAxis = toEye.cross(xAxis).normalize()
-        const zAxis = xAxis.clone().cross(yAxis)
-        m.makeBasis(xAxis.multiplyScalar(length*grow), yAxis.multiplyScalar(1.1*grow), zAxis)
-        m.setPosition(tail)
-        streaks.setMatrixAt(i*2+j, m)
+        tail.copy(pos).addScaledVector(dir,back?-2.38:2.38)
+        tail.y+=back?.489:.52
+        billboard(tail,dir,camera.position,(back?1:-1)*length*grow,1.1*grow)
+        streaks.setMatrixAt(streaks.count++,m)
       }
     })
-    carMesh.instanceMatrix.needsUpdate = true
     streaks.instanceMatrix.needsUpdate = true
 
     for (const d of dragons) {
@@ -497,7 +563,12 @@ export function neo(ctx, game, props) {
       const ahead = d.speed > 0 ? 1 : -1
       dir.set(-Math.sin(angle)*rx*ahead, 0, Math.cos(angle)*rz*ahead).normalize()
       d.mesh.position.copy(pos)
-      d.mesh.rotation.set(0, Math.atan2(dir.x, dir.z), -ahead*.18)
+      const distance=pos.distanceToSquared(camera.position)
+      d.mesh.visible=distance<2100**2
+      d.mesh.geometry=distance<690**2?props.Dragon:props.DragonLow
+      const climb=heightOn(d.path,angle+ahead*.058)-heightOn(d.path,angle-ahead*.058)
+      const pitch=-Math.atan2(climb,.116*Math.hypot(rx*Math.sin(angle),rz*Math.cos(angle)))
+      d.mesh.rotation.set(pitch+.043*Math.cos(t*.64+d.phase),Math.atan2(dir.x,dir.z),-ahead*.18,'YXZ')
       d.material.uniforms.flap.value = t*1.45+d.phase
       d.material.uniforms.phase.value = t*1.2+d.phase
     }
@@ -506,6 +577,9 @@ export function neo(ctx, game, props) {
       const angle = sh.phase + sh.speed*t*6.283
       const {cx, cz, rx, rz} = sh.path
       sh.mesh.position.set(cx+Math.cos(angle)*rx, heightOn(sh.path, angle), cz+Math.sin(angle)*rz)
+      const distance=sh.mesh.position.distanceToSquared(camera.position)
+      sh.mesh.visible=distance<1680**2
+      sh.mesh.geometry=distance<420**2?props.Airship:props.AirshipLow
       const ahead = sh.speed > 0 ? 1 : -1
       sh.mesh.rotation.set(0, Math.atan2(-Math.sin(angle)*rx*ahead, Math.cos(angle)*rz*ahead), 0)
     }
@@ -515,58 +589,67 @@ export function neo(ctx, game, props) {
       const lean = o.tilt + .18*Math.sin(t*.21+o.phase)
       dir.set(Math.sin(yaw)*Math.sin(lean), Math.cos(lean), Math.cos(yaw)*Math.sin(lean))
       pos.set(o.x, o.y, o.z)
-      const toEye = camera.position.clone().sub(pos)
-      const side = dir.clone().cross(toEye).normalize()
-      const normal = dir.clone().cross(side)
-      m.makeBasis(dir.clone().multiplyScalar(520), side.multiplyScalar(46), normal)
-      m.setPosition(pos)
+      billboard(pos,dir,camera.position,520,46)
       shafts.setMatrixAt(i, m)
     })
     shafts.instanceMatrix.needsUpdate = true
 
     // Drones pick a new hover spot near the player when they arrive or are
     // blocked, and only along paths that clear every shape.
-    drones.forEach((d, i) => {
-      if (!d.ready) {
-        d.p.set(player.x+(rand()-.5)*120, player.y+20+rand()*20, player.z+(rand()-.5)*120)
-        d.target.copy(d.p)
-        d.ready = true
-      }
-      d.wait -= dt
-      const far = d.p.distanceTo(player) > 190
-      if (d.wait <= 0 || far) {
-        for (let k=0; k<4; k++) {
-          const r = 25+rand()*70, angle = rand()*6.283
-          a.set(player.x+Math.cos(angle)*r, Math.max(player.y, 0)+8+rand()*24, player.z+Math.sin(angle)*r)
-          const next = a.clone()
-          if (far) { d.p.copy(next).add(b.set(0, 30, 0)); d.target.copy(next); break }
-          if (motor.cast(d.p.clone(), next, 1.2, false) >= d.p.distanceTo(next)-.05) { d.target.copy(next); break }
+    scans.count=0
+    drones.forEach((d,i)=>{
+      d.wait-=dt
+      const far=!d.ready||d.p.distanceToSquared(player)>190**2
+      if(d.wait<=0||(d.ready&&far)){
+        if(far)d.ready=false
+        for(let k=0;k<6;k++){
+          const r=25+rand()*70,angle=rand()*6.283
+          const x=player.x+Math.cos(angle)*r,z=player.z+Math.sin(angle)*r
+          const y=Math.max(player.y,0)+8+rand()*24
+          if(far){
+            // Start above a real roof. Never teleport into a tower when the
+            // pilot jumps districts or descends below the roof line.
+            const height=Math.max(roof(x,z,2.8)+5,y)
+            if(height-player.y>123)continue
+            d.target.set(x,height,z)
+            d.p.copy(d.target).addScaledVector(up,11)
+            d.ready=true
+            break
+          }
+          a.set(x,y,z)
+          if(motor.cast(d.p,a,1.85,false)>=d.p.distanceTo(a)-.05){
+            d.target.copy(a)
+            break
+          }
         }
-        d.wait = 2.5+rand()*4
+        d.wait=d.ready ? 2.5+rand()*4 : .25
       }
-      dir.copy(d.target).sub(d.p)
-      const gap = dir.length()
-      if (gap > .01) d.p.addScaledVector(dir, Math.min(1, dt*.8))
-      if (gap > .5) d.yaw = Math.atan2(dir.x, dir.z)
-      e.set(Math.min(.35, gap*.01), d.yaw, Math.sin(t*2+i)*.05)
+      if(!d.ready||d.p.distanceToSquared(player)>190**2)return
+      dir.subVectors(d.target,d.p)
+      const gap=dir.length()
+      if(gap>.01)d.p.addScaledVector(dir,Math.min(1,dt*.8))
+      if(gap>.5)d.yaw=Math.atan2(dir.x,dir.z)
+      e.set(Math.min(.35,gap*.01),d.yaw,Math.sin(t*2+i)*.05,'YXZ')
       q.setFromEuler(e)
-      pos.copy(d.p).add(b.set(0, Math.sin(t*1.7+i)*.3, 0))
-      m.compose(pos, q, s.setScalar(1.6))
-      droneMesh.setMatrixAt(i, m)
-      // The scan beam points down and slowly sweeps.
-      dir.set(.35*Math.sin(t*.9+i), -1, .35*Math.cos(t*.7+i)).normalize()
-      const toEye = camera.position.clone().sub(pos)
-      const side = dir.clone().cross(toEye).normalize()
-      m.makeBasis(dir.clone().multiplyScalar(30), side.multiplyScalar(7), dir.clone().cross(side))
-      m.setPosition(pos)
-      scans.setMatrixAt(i, m)
+      pos.copy(d.p).addScaledVector(up,Math.sin(t*1.7+i)*.3)
+      m.compose(pos,q,s.setScalar(1.6))
+      instance(patrols[pos.distanceToSquared(camera.position)<74**2?0:1],d.color)
+      // Sweep down from the lens. Terminate at the first solid surface.
+      tail.set(0,-.23,.57).applyQuaternion(q).add(pos)
+      dir.set(.35*Math.sin(t*.9+i),-1,.35*Math.cos(t*.7+i)).normalize()
+      const length=motor.cast(tail,b.copy(tail).addScaledVector(dir,30),.1,false)
+      billboard(tail,dir,camera.position,length,length*.22)
+      scans.setMatrixAt(scans.count++,m)
     })
-    droneMesh.instanceMatrix.needsUpdate = true
+    for(const mesh of groups){
+      mesh.instanceMatrix.needsUpdate=true
+      mesh.instanceColor.needsUpdate=true
+    }
     scans.instanceMatrix.needsUpdate = true
 
     rainMat.uniforms.eye.value.copy(camera.position)
   })
-  const report = {lanes:used.length, candidates:lanes.length, cars:cars.length, dragons, beams:beams.length}
+  const report = {lanes:used.length, candidates:lanes.reduce((n,pool)=>n+pool.length,0), cars:cars.length, dragons, ships, beams:beams.length}
   ctx.neo = report
   return report
 }

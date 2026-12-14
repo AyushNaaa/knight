@@ -2,67 +2,42 @@
 
 **[Play it in your browser](https://ayushnaaa.github.io/vanta/)**
 
-A neo-noir web-swinging game under a blood-red sky. Swing between towers, spread your wings and glide down the avenues, fire your boot jets, and race the clock through a painted future city full of sky-lane traffic, police drones, searchlights, ad airships and mech dragons circling the skyline.
+Explore Meridian, Vesper and Kiln under a permanent crimson sky. Grapple to a rooftop, dive into the street canyons and call in the Sable to cross the harbour. Free roam starts at the summit.
 
-[![A black-suited hero on the summit above the neon city](docs/neo-city.jpg)](https://ayushnaaa.github.io/vanta/)
-
-VANTA is a fork of [swing](https://github.com/earthtojake/swing) by [@earthtojake](https://x.com/earthtojake) (MIT). The city, movement, camera, renderer and race are swing's, kept as they are. VANTA re-lights it as a night city and adds a new hero, glide wings and jets, and new life in the sky. It is an unofficial fan homage to the look of *Batman Beyond* and its pitched animated film. It is not affiliated with or endorsed by DC or Warner Bros.
+[![The Vanta skyline](docs/neo-city.jpg)](https://ayushnaaa.github.io/vanta/)
 
 ## Controls
 
-swing's controls are unchanged. The suit's gear uses keys swing leaves free.
-
 | Action | Keyboard and mouse | Touch | Standard gamepad |
 | --- | --- | --- | --- |
-| Move (camera-relative) | WASD | Drag from lower left | Left stick |
-| Slow walk / sprint | Hold C / Shift | Push farther to run | Tilt gently / hold LT |
-| Look | Click to capture the mouse, right drag or arrow keys | Drag on the right | Right stick |
-| Zoom | Wheel | Pinch above the sticks | LB / RB |
-| Jump | Space | Jump | A |
-| Swing | Hold E | Hold Swing and drag to aim | Hold RT |
-| Dive | Hold Q or Ctrl | Hold Dive | Hold B |
-| Line zip | Space in mid-air | Jump in mid-air | A in mid-air |
-| Corner swing | Hold E and steer hard with A or D | Hold Swing and flick it sideways | Hold RT and push the stick sideways |
-| **Glide (wings)** | **Hold X**, or hold the right mouse button once captured | **Hold Glide** | **Hold X** |
-| **Jets** | **Z**, or click the left mouse button once captured | **Jet** | **Y** |
-| Face the next sphere in a race | F (T works too) | Tap the arrow | Click the right stick |
-| Restart on the summit | R | Flag button | View |
-| Pause and controls | Esc, P or / | Pause | Menu |
+| Move | WASD | Left stick | Left stick |
+| Walk or sprint | C or Shift | Vary stick pressure | Tilt or LT |
+| Look | Click to capture, drag or use arrows | Drag on the right | Right stick |
+| Zoom | Wheel | Pinch | LB / RB |
+| Jump or pull toward a ledge in midair | Space | Jump | A |
+| Grapple | E | Grip and drag to aim | RT |
+| Dive | Q or Ctrl | Dive | B |
+| Glide | Hold X or captured right button | Glide | X |
+| Jet pulse | Z or captured left button | Jet | Y |
+| Summon, enter or exit Sable | B | Car | Right stick click |
+| Drive and steer | WASD | Left stick | Left stick |
+| Handbrake | Space | Jump | A |
+| Eject into glide | Hold X and press B | Glide and car | X and right stick click |
+| Map and waypoint | Tab then click | Tap the map | Pause menu |
+| Restart | R | Pause menu | View |
+| Pause and settings | Esc, P or / | Pause | Menu |
 
-**Swinging:**
-- Hold **E** to catch a line and let go on the upswing to launch.
-- Releases timed early throw you forward; later ones throw you up.
-- Speed builds over a chain of well-timed releases.
+On the map, use arrow keys or the D-pad to select a landmark. Delete or gamepad X clears the waypoint.
 
-**Gliding:**
-- Spread the wings with **X** off any edge.
-- The glide follows your view: look down to dive and build speed, then level out.
-- A dive pulled into a glide comes out fast.
+### Moving through the city
 
-**Jets:**
-- There are two charges, refilled on any landing or wall, plus one for each new swing.
-- On a roof they make a rocket jump; in the air they push you along your view, and while gliding along your flight path.
+Aim slightly above a roof and tap E. Let the cable carry you onto the lip or hold X to launch past it. Where there is no reachable rooftop, hold E to keep tension on a higher attachment and release as you swing up. Steer hard to round a corner. Move into walls to climb.
 
-## What VANTA adds to swing
+Look down to trade altitude for speed. Pull up before the street to regain height. Each jet pulse costs 25% of the tank. Fuel starts returning after a 1.2 second rest, even in midair.
 
-- **The hero.** A Blender-built suit ([`scripts/hero.py`](scripts/hero.py)):
-  - a sculpted signed-distance body, polygonized and auto-weighted in Blender (`bpy`)
-  - a full cowl with long ears, forearm fins, an integrated belt and thruster soles
-  - rigged to swing's skeleton, so every animation in swing's player plays on it
-  - a suit shader ([`src/player/suit.js`](src/player/suit.js)) for the gloss-black suit, painted magenta and cyan rims, the red chest emblem and the white lenses, drawn crisply in bind space
-- **Wings and jets** ([`src/player/gear.js`](src/player/gear.js)):
-  - red membrane wings that unfold from wrist to hip, with a prone glide pose added to swing's acrobat
-  - flames from the boots
-  - live-synthesized jet, wing and wind sounds ([`src/sound/gear.js`](src/sound/gear.js))
-- **The night city.** swing's dusk becomes a red smog sky with a big moon:
-  - magenta haze between the towers and neon-coloured windows
-  - red reflections in glass and wet roofs, and a crimson grade in the final pass
-- **Life in the sky** ([`src/world/neo.js`](src/world/neo.js)), with models built in Blender by [`scripts/props.py`](scripts/props.py):
-  - aerocars in sky lanes checked against every tower, with light trails
-  - two mech dragons whose bodies undulate and whose wings beat in the vertex shader
-  - ad airships with animated screens
-  - police drones with scan beams
-  - rooftop searchlights and rain
+Call the Sable on an open street to board automatically. From a rooftop, call it to a nearby road, locate its white diamond and press B beside the car. Hold Shift to accelerate harder. Eject with adequate overhead clearance or press B to brake and step out. The car stays on the ground.
+
+The [design notes](docs/nightfall-design.md) describe the movement, city generation and art references. Vanta builds on the MIT-licensed [swing](https://github.com/earthtojake/swing) by @earthtojake.
 
 ## Build it yourself
 
@@ -75,12 +50,18 @@ npm run sound   # out/sound/*.mp3, synthesized in JavaScript (about a minute)
 npm run dev     # builds out/build and serves it at http://127.0.0.1:4173/
 ```
 
-The hero and props are committed as `art/hero.glb` and `art/props.glb`. To rebuild them you need Python 3.11 with `bpy==4.2.0` (Blender as a module) and `scikit-image`:
+The game-ready Blender models live in `art/`. To rebuild them you need Python 3.11 with `bpy==4.2.0` (Blender as a module) and `scikit-image`:
 
 ```sh
 python scripts/hero.py art/hero.glb
 python scripts/props.py art/props.glb
+python scripts/car.py art/car.glb
+python scripts/fauna.py art/fauna.glb
 ```
+
+Run the unit suite with `npm run test:activity`. For the end-to-end checks, start `npm run preview -- --port 4277` after building and run `node test/nightfall.mjs` in another terminal. Set CHROME to the browser executable if needed. The test records screenshots under `out/shots/current/` and drives the car across the actual static geometry of every new bridge in both directions.
+
+Run `npm run test:nightfall -- http://127.0.0.1:4277/ tour --tour` for the island, swimming, quality and repeated reset checks. Replace `tour --tour` with `devices --devices` for touch and standard gamepad emulation.
 
 Every push to `main` builds and deploys to GitHub Pages ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
 

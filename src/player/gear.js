@@ -1,10 +1,9 @@
 import * as T from 'three'
 
-// The suit's gear: red membrane wings that unfold between each arm and the
-// side of the body, and flames from the boot jets. Both are drawn from the
-// posed skeleton every frame, in the player's local space.
-
-const COLS = 18, ROWS = 7
+// One continuous pleated cape stored in the shoulder fairings. On deployment
+// the spars telescope outward, then lock into a swept glider. The shoulders
+// set the wing frame. Roll, brakes and airspeed flex the outer panels.
+const COLS = 48, ROWS = 14
 
 // Points in bind space, carried by a bone.
 function socket(bones, bind, name, world) {
@@ -35,22 +34,28 @@ void main(){
   float facing=dot(N,V);
   if(facing<0.) N=-N;
   float ndv=abs(facing);
-  float u=vUv.x, w=vUv.y;
-  // Two ribs fan from the arm to the trailing edge between the scallops.
-  float rib=max(1.-smoothstep(.006,.018,abs(u-.34)),1.-smoothstep(.006,.018,abs(u-.68)));
-  rib*=smoothstep(.02,.15,w);
-  float spar=1.-smoothstep(.06,.12,w);
-  float hem=smoothstep(.9,.985,w);
+  float u=abs(vUv.x*2.-1.), w=vUv.y;
+  float ribDist=abs(fract(u*4.+.5)-.5);
+  float rib=1.-smoothstep(.026,.062,ribDist);
+  float seam=1.-smoothstep(.004,.012,abs(ribDist-.075));
+  float spar=1.-smoothstep(.065,.105,w);
+  float hem=smoothstep(.944,.98,w);
   float key=clamp(dot(N,sun)*.5+.5,0.,1.);
-  // Thin membrane: light comes through it from the red sky behind.
-  float through=pow(1.-ndv,1.6)*.6+.4*clamp(-dot(V,normalize(vec3(sun.x,.3,sun.z))),0.,1.);
-  vec3 red=vec3(.42,.018,.035)*(.45+.75*key);
-  red+=vec3(.9,.06,.1)*through*(.5+.5*night);
-  red+=vec3(.25,.01,.04)*(1.-w)*key;
-  vec3 c=mix(red,vec3(.018,.012,.02),max(rib*.9,spar*.85));
-  c+=vec3(1.3,.16,.18)*hem*(.35+.5*through);
-  float veins=smoothstep(.55,1.,sin(u*160.+w*30.)*.5+.5)*.08*(1.-spar);
-  c*=1.-veins;
+  float through=pow(1.-ndv,2.)*.44+.33*clamp(-dot(V,sun),0.,1.);
+  float band=smoothstep(.053,.062,u)*smoothstep(.04,.13,w);
+  float fold=.73+.27*cos(u*25.13274);
+  float weave=sin(241.*u)*sin(112.*w)*(1.-smoothstep(.003,.009,fwidth(u)));
+  vec3 red=vec3(.59,.013,.026)*(.49+.68*key+through)*fold;
+  red+=vec3(.35,.007,.019)*(1.-w)*(.41+.59*night);
+  vec3 carbon=vec3(.021,.016,.022)+vec3(.16,.075,.083)*through;
+  vec3 c=mix(carbon,red,band*(.91+.065*weave));
+  // Carbon ribs, bright thread and a paired chevron in the central panels.
+  c=mix(c,carbon,max(rib,spar));
+  float angle=w+u*1.72;
+  float v=(1.-smoothstep(.026,.04,abs(angle-.51)))*(1.-smoothstep(.17,.19,u));
+  float stitch=(1.-smoothstep(.008,.018,abs(w-.128)))*smoothstep(.25,.78,u);
+  c+=vec3(1.,.04,.051)*(hem*.83+stitch+.38*v+.16*seam*open);
+  c+=vec3(.42,.38,.4)*pow(max(0.,dot(N,normalize(sun+V))),41.)*(.55+.45*rib);
   gl_FragColor=vec4(c,0.);
 }`
 
@@ -81,43 +86,27 @@ void main(){
 
 export function gear({root, bones, bind, uniforms}) {
   const at = (name, x, y, z) => socket(bones, bind, name, new T.Vector3(x, y, z))
-  const joint = name => {
-    const i = bones.findIndex(b => b.name === name)
-    return {bone: bones[i], local: new T.Vector3()}
-  }
-  const wings = [1, -1].map(s => {
-    const k = s > 0 ? '_l' : '_r'
-    const lead = [joint('hand'+k), joint('lowerarm'+k), joint('upperarm'+k), at('spine_03', s*.15, 1.33, -.02)]
-    const tail = at('hip', s*.13, .95, -.012)
-    const count = (COLS+1)*(ROWS+1)
-    const geometry = new T.BufferGeometry()
-    const position = new T.BufferAttribute(new Float32Array(count*3), 3)
-    position.setUsage(T.DynamicDrawUsage)
-    const uv = new Float32Array(count*2)
-    const index = []
-    for (let j=0; j<=ROWS; j++) for (let i=0; i<=COLS; i++) {
-      const n = j*(COLS+1)+i
-      uv[n*2] = i/COLS
-      uv[n*2+1] = j/ROWS
-      if (i && j) {
-        const a = n-COLS-2, b = n-COLS-1, c = n, d = n-1
-        if (s > 0) index.push(a, b, d, b, c, d)
-        else index.push(a, d, b, b, d, c)
-      }
-    }
-    geometry.setAttribute('position', position)
-    geometry.setAttribute('uv', new T.BufferAttribute(uv, 2))
-    geometry.setIndex(index)
-    const mesh = new T.Mesh(geometry, new T.ShaderMaterial({
-      name:'Wing', side:T.DoubleSide,
-      uniforms:{time:uniforms.time, night:uniforms.night, sun:uniforms.sun, open:{value:0}},
-      vertexShader:shared, fragmentShader:membrane
-    }))
-    mesh.frustumCulled = false
-    mesh.visible = false
-    mesh.name = 'Wing'+k
-    root.add(mesh)
-    return {s, lead, tail, mesh, position, points:lead.map(() => new T.Vector3()), hip:new T.Vector3()}
+  const origin=at('spine_03',0,1.446,-.132)
+  const across=at('spine_03',1,1.446,-.132)
+  const back=at('spine_03',0,.446,-.132)
+  const above=at('spine_03',0,1.446,-1.132)
+  const O=new T.Vector3(), X=new T.Vector3(), A=new T.Vector3(), N=new T.Vector3()
+  const geometry=new T.PlaneGeometry(1,1,COLS,ROWS)
+  const {position}=geometry.attributes
+  position.setUsage(T.DynamicDrawUsage)
+  const cloth=new T.Mesh(geometry,new T.ShaderMaterial({
+    name:'Membrane', side:T.DoubleSide,
+    uniforms:{time:uniforms.time,night:uniforms.night,sun:uniforms.sun,open:{value:0}},
+    vertexShader:shared,fragmentShader:membrane
+  }))
+  cloth.frustumCulled=false
+  cloth.visible=false
+  cloth.name='Flight cape'
+  root.add(cloth)
+  let span=0, sweep=0
+  const pleats=Array.from({length:COLS+1},(_,i)=>{
+    const x=i*2/COLS-1, u=Math.abs(x), fold=Math.sin(u*Math.PI*4)**2
+    return {x,u,fold, arc:Math.sin(u*Math.PI), brake:Math.max(0,1-3*Math.abs(u-.64))}
   })
 
   const flames = [1, -1].map(s => {
@@ -144,60 +133,57 @@ export function gear({root, bones, bind, uniforms}) {
   })
 
   const inverse = new T.Matrix4(), world = new T.Vector3(), down = new T.Vector3()
-  const L = new T.Vector3(), Tr = new T.Vector3(), chord = new T.Vector3(), q = new T.Quaternion()
   const up = new T.Vector3(0, 1, 0), drift = new T.Vector3()
   const place = (s, out) => out.copy(s.local).applyMatrix4(s.bone.matrixWorld).applyMatrix4(inverse)
 
-  // Arc length along the arm: wrist, elbow, shoulder, armpit.
-  function leading(points, u, out) {
-    const lengths = [0]
-    for (let i=1; i<points.length; i++) lengths.push(lengths[i-1]+points[i].distanceTo(points[i-1]))
-    const total = lengths[lengths.length-1]*u
-    let i = 1
-    while (i < points.length-1 && lengths[i] < total) i++
-    const f = (total-lengths[i-1])/Math.max(1e-6, lengths[i]-lengths[i-1])
-    return out.copy(points[i-1]).lerp(points[i], Math.min(1, Math.max(0, f)))
+  function unfurl(t, dt, speed, open) {
+    place(origin,O)
+    place(across,X).sub(O)
+    place(back,A).sub(O)
+    place(above,N).sub(O)
+    const air=T.MathUtils.smoothstep(speed,24,88)
+    const bank=uniforms.flow.value.dot(X)
+    const trim=T.MathUtils.clamp((uniforms.flow.value.dot(N)+3)/18,-1,1)
+    // Smooth the loaded spars separately from the thin, faster-moving hem.
+    const demand=open*(1.94-.21*air)
+    span=dt ? T.MathUtils.damp(span,demand,21,dt) : demand
+    sweep=dt ? T.MathUtils.damp(sweep,air,8,dt) : air
+    cloth.material.uniforms.open.value=open
+    for(let i=0;i<=COLS;i++){
+      const {x,u,fold,arc,brake}=pleats[i]
+      const across=x*(.145+span)
+      const lead=(.29*u+.96*u*u+.19*sweep*u*(1-u))*open
+      // The central relief leaves the calves and both exhausts unobstructed.
+      const slot=T.MathUtils.smoothstep(u,.05,.24)
+      const trailing=(.46+slot*(1.19-.18*arc-.24*u-.15*fold-.12*u*u*u))*open
+      const chord=Math.max(.035*open,trailing-lead)
+      const loaded=brake*(trim*.096+Math.sign(x)*T.MathUtils.clamp(bank*.015,-.094,.094))
+      const pressure=.056*fold+.08*arc
+      for(let j=0;j<=ROWS;j++){
+        const w=j/ROWS
+        const flutter=Math.sin(19*t+x*7-6*w)*(.012+.009*air)*w*w
+        const loft=(pressure*Math.sin(w*Math.PI)+loaded*w*w+.12*u*u+flutter)*open
+        const y=.022+loft+.032*fold*(1-open)
+        world.copy(O).addScaledVector(X,across).addScaledVector(A,lead+w*chord).addScaledVector(N,y)
+        position.setXYZ((ROWS-j)*(COLS+1)+i,world.x,world.y,world.z)
+      }
+    }
+    position.needsUpdate=true
+    geometry.computeVertexNormals()
   }
 
-  let jet = 0
-  function update(t, dt, action, velocity) {
+  let jet=0
+  function update(t,dt,action,velocity) {
     root.updateMatrixWorld(true)
     inverse.copy(root.matrixWorld).invert()
-    // Folded away on the ground, in the water and on a line.
-    const aloft = action && (action.mode === 'air' || action.mode === 'jump') && !action.anchor
-    if (!aloft) root.userData.soaring = 0
-    const open = aloft ? Math.min(1, root.userData.soaring ?? 0) : 0
-    const speed = velocity ? velocity.length() : 0
-    for (const wing of wings) {
-      wing.mesh.visible = open > .02
-      wing.mesh.material.uniforms.open.value = open
-      if (!wing.mesh.visible) continue
-      wing.lead.forEach((s, i) => place(s, wing.points[i]))
-      place(wing.tail, wing.hip)
-      const wrist = wing.points[0]
-      const array = wing.position.array
-      for (let i=0; i<=COLS; i++) {
-        const u = i/COLS
-        leading(wing.points, u, L)
-        chord.copy(wrist).lerp(wing.hip, u)
-        // Scallops between the ribs, a fuller belly in the middle.
-        const scallop = 1-.24*Math.sin(3*Math.PI*u)**2
-        const belly = 1+.12*Math.sin(Math.PI*u)
-        Tr.copy(chord).sub(L).multiplyScalar(scallop*belly)
-        for (let j=0; j<=ROWS; j++) {
-          const w = j/ROWS
-          const n = j*(COLS+1)+i
-          const flutter = Math.sin(t*24+u*11+w*3)*.012*w*Math.min(1, speed/40)*open
-          world.copy(L).addScaledVector(Tr, w*open)
-          world.y += flutter - .03*w*(1-w)*open
-          array[n*3] = world.x
-          array[n*3+1] = world.y
-          array[n*3+2] = world.z
-        }
-      }
-      wing.position.needsUpdate = true
-      wing.mesh.geometry.computeVertexNormals()
-    }
+    const aloft=action && (action.mode==='air'||action.mode==='jump') && !action.anchor
+    if(!aloft) root.userData.soaring=0
+    const open=aloft ? T.MathUtils.smoothstep(root.userData.soaring??0,.03,.98) : 0
+    const speed=velocity ? velocity.length() : 0
+    cloth.visible=open>.002
+    if(cloth.visible) unfurl(t,dt,speed,open)
+    else span=sweep=0
+    if(dt===0) jet=0
 
     // A burst on each jet, then a short afterglow.
     const age = action?.jetAge ?? Infinity
@@ -217,7 +203,7 @@ export function gear({root, bones, bind, uniforms}) {
         down.lerp(drift, T.MathUtils.smoothstep(speed, 4, 22)*.85).normalize()
       }
       f.cross.position.copy(f.a)
-      f.cross.quaternion.setFromUnitVectors(up, down.clone().negate())
+      f.cross.quaternion.setFromUnitVectors(up, down.negate())
       const length = .35+.9*Math.min(1.2, jet)
       f.cross.scale.set(1+.4*jet, length, 1+.4*jet)
       f.material.uniforms.power.value = Math.min(1.4, jet)

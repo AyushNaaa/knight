@@ -162,7 +162,7 @@ export function createLens(camera,motor,ctx={}){
       const drop=clamp(-v.y/29,-.78,1.)
       const low=1-smoothstep((a.clearance??150)/max(-v.y,1),.18,.91)
       const angle=.225+.318*drop+.23*smoothstep(p.y,4,50)+plunge*(.31-.508*low)
-      const aim=motor.action.glide?.16:clamp(angle,.015,1.115)
+      const aim=a.glide ? pitch : clamp(angle,.015,1.115)
       const adjust=approach(pitch,aim,(3.9+1.45*load)*flight*smoothstep(pitchRest,.36,1.18),dt)
       pitch+=clamp(adjust-pitch,-1.84*dt,1.68*dt)
       travel=max(travel,flight)
@@ -177,7 +177,7 @@ export function createLens(camera,motor,ctx={}){
     // With the mouse captured a long fall used to leave the street off
     // screen until impact. Tip the eye over the shoulder on a sustained
     // drop. Don't steer, alter the hook choice or fight a manual orbit.
-    const descending=captured&&a.mode==='air'&&v.y<0&&!a.ascent
+    const descending=captured&&!a.glide&&a.mode==='air'&&v.y<0&&!a.ascent
     if(!descending||a.drop<1)following=override=false
     else if(a.drop>(input.dive?9:32)&&a.clearance>36&&pitchRest>.77&&pitch>-.19)following=true
     const contact=a.clearance/max(-v.y,1)

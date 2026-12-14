@@ -104,6 +104,7 @@ function address(p,side,peak){
 export function* terraces(ctx){
   for(let n=0;n<=6;n++)for(let k=-1;k<=16;k++){
     if(n<6&&k>=0&&k<16)continue
+    if(k===16&&n<4)continue
     const side=k<0?-1:k>15?1:0
     const width=side?96:94,depth=72
     const x=side<0?-1044:side>0?972:-920+118*k

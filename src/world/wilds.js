@@ -1,3 +1,4 @@
+import {fauna} from './fauna.js'
 import * as T from 'three'
 import {aerial} from '../render/aerial.js'
 
@@ -198,35 +199,46 @@ void main(){
 }`
 
 const fallVertex = /* glsl */`
-varying vec2 vUv;
-varying vec3 vP;
+attribute vec3 flow;
+uniform float time;
+varying vec3 stream;
 void main(){
-  vUv=uv;
-  vec4 w=modelMatrix*vec4(position,1.);
-  vP=w.xyz;
-  gl_Position=projectionMatrix*viewMatrix*w;
+  stream=flow;
+  vec3 w=position;
+  float age=flow.y*flow.z-time;
+  w.xz+=flow.y*(.09+.35*flow.y)*vec2(sin(4.*age+flow.x*26.),cos(7.*age+flow.x*32.));
+  gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
 }`
 
 const fallFragment = /* glsl */`
-uniform float time, night;
-varying vec2 vUv;
-varying vec3 vP;
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  float a=fract(sin(dot(i,vec2(12.9,78.2)))*43758.5),b=fract(sin(dot(i+vec2(1.,0.),vec2(12.9,78.2)))*43758.5);
-  float c=fract(sin(dot(i+vec2(0.,1.),vec2(12.9,78.2)))*43758.5),d=fract(sin(dot(i+1.,vec2(12.9,78.2)))*43758.5);
-  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}
+uniform float time;
+varying vec3 stream;
+float hash(vec2 p){
+  vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+float n(vec2 p){
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+}
 void main(){
-  // Ropes of water stream down; the sheet breaks up and glows toward the foot.
-  float edge=smoothstep(0.,.12,vUv.x)*smoothstep(1.,.88,vUv.x);
-  vec2 q=vec2(vUv.x*34.,vUv.y*9.-time*3.4);
-  float ropes=n(q)*.55+n(q*2.3+7.)*.3+n(vec2(vUv.x*90.,vUv.y*2.-time*1.5))*.15;
-  float sheet=smoothstep(.38,.8,ropes)*edge;
-  float foam=smoothstep(.7,1.,vUv.y)*(.4+.6*n(q*1.7));
-  float gap=smoothstep(.2,.45,n(vec2(vUv.x*6.,vUv.y*1.5-time*.6)));
-  sheet*=.55+.45*gap;
-  vec3 c=mix(vec3(.6,.82,1.),vec3(1.,.5,.72),.3+.3*sin(vUv.y*5.+vUv.x*3.+time*.4));
-  float a=clamp(sheet*.75+foam*edge+.12*edge,0.,1.)*smoothstep(0.,.03,vUv.y);
-  gl_FragColor=vec4(c*(1.1+.6*night),a);
+  float t=stream.y*stream.z-time;
+  float u=stream.x;
+  float v=stream.y;
+  float turbulence=n(vec2(12.*u,t*4.));
+  float x=u+.075*(turbulence-.5)*v;
+  float edge=smoothstep(0.,.11,min(x,1.-x));
+  float strand=n(vec2(63.*x,t*3.));
+  float spray=n(vec2(x*119.,t*16.));
+  float air=.42*strand+.38*turbulence+.2*spray;
+  float foam=smoothstep(.46,.76,air)+.39*smoothstep(.85,1.,v);
+  float crest=(1.-smoothstep(0.,.16,v))*(.46+.48*strand);
+  vec3 base=mix(vec3(.13,.18,.24),vec3(.55,.42,.53),strand);
+  vec3 c=mix(base,vec3(.92,.86,.89),min(1.,foam+crest));
+  float a=edge*mix(.84,.21+.64*spray,v)*smoothstep(.04,.17+.24*v,air);
+  gl_FragColor=vec4(c,a);
 }`
 
 const mistVertex = /* glsl */`
@@ -254,37 +266,6 @@ void main(){
   gl_FragColor=vec4(vec3(.8,.6,.8)*a,a);
 }`
 
-const batVertex = /* glsl */`
-uniform float time;
-attribute vec4 bat;     // xyz position, w phase
-varying vec2 vUv;
-varying float flap;
-void main(){
-  vUv=uv;
-  flap=sin(time*13.+bat.w*6.283);
-  vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
-  vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
-  vec3 p=bat.xyz+(right*position.x*1.3+up*position.y*.7);
-  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-}`
-
-const batFragment = /* glsl */`
-uniform float night;
-varying vec2 vUv;
-varying float flap;
-void main(){
-  // A bat in silhouette: a small body, wings raised or swept down.
-  vec2 p=(vUv-.5)*vec2(2.,1.);
-  float x=abs(p.x);
-  float tipY=flap*.35;
-  float body=length(p/vec2(.09,.22))-1.;
-  float edgeY=mix(.05,tipY,smoothstep(0.,.95,x));
-  float scallop=.08*abs(sin(x*9.));
-  float wing=max(x-.95, max(p.y-(edgeY+.12), (edgeY-.12+scallop)-p.y));
-  if(min(body,wing)>0.) discard;
-  gl_FragColor=vec4(vec3(.015,.008,.012),1.);
-}`
-
 export function wilds(ctx, game, props) {
   const {scene, u} = ctx
   const {motor} = game
@@ -297,10 +278,15 @@ export function wilds(ctx, game, props) {
   const roof = (x, z) => 900 - motor.cast(a.set(x, 900, z), b.set(x, -30, z), .3, false)
   const flat = (x, z, h, r=3) => [[r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => Math.abs(roof(x+dx, z+dz)-h) < .35)
 
+  // Alternate between districts so the outer shore and new basin get equal coverage.
+  function district(i){
+    const [x,z,w,d]=[[-880,-120,1780,1350],[-875,-1250,1800,550],[1130,35,1050,1220]][i%3]
+    return [x+w*rand(),z+d*rand()]
+  }
   // ---- Sky gardens.
   const spots = []
-  for (let tries=0; tries<1600 && spots.length<70; tries++) {
-    const x = -880+rand()*1780, z = -120+rand()*1300
+  for (let tries=0; tries<3200 && spots.length<174; tries++) {
+    const [x,z] = district(tries)
     const h = roof(x, z)
     if (h < 28 || h > 300 || !flat(x, z, h, 4)) continue
     if (spots.some(s => Math.hypot(s.x-x, s.z-z) < 45)) continue
@@ -321,27 +307,45 @@ export function wilds(ctx, game, props) {
   const m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), up = new T.Vector3(0, 1, 0)
   const leaves = new T.ShaderMaterial({name:'Leaves', side:T.DoubleSide, uniforms:shared,
     vertexShader:cardVertex, fragmentShader:cardFragment})
-  const bark = new T.ShaderMaterial({name:'Bark', uniforms:shared, vertexShader:foliageVertex,
-    fragmentShader:foliageFragment.replace('void main(){', 'void main(){ if(part<.5) discard;')})
+  const bark = new T.ShaderMaterial({name:'Bark and canopy', uniforms:shared, vertexShader:foliageVertex,
+    fragmentShader:foliageFragment})
   const shapes = {
     Bush:cluster([[0, .55, 0, .55, 22], [.35, .45, .2, .35, 8], [-.3, .5, -.2, .35, 8]], null, 0, .85, rand),
     Tree:cluster([[0, 3.9, 0, 1.3, 34], [.9, 3.5, .4, .8, 12], [-.8, 3.4, -.4, .8, 12], [.1, 4.7, -.2, .8, 12]], null, 0, 1.3, rand)
   }
-  const place = (geometry, material, list, name) => {
-    const mesh = new T.InstancedMesh(geometry, material, list.length)
-    list.forEach((it, i) => {
-      m.compose(p.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.yaw), s.setScalar(it.scale))
-      mesh.setMatrixAt(i, m)
-    })
-    mesh.computeBoundingSphere()
-    mesh.name = name
-    scene.add(mesh)
-  }
+  // Keep each species in three instanced batches and change only instance
+  // counts and transforms when the viewer crosses a twelve-metre cell.
   for (const kind in plants) {
     const list = plants[kind]
-    if (!list.length) continue
-    place(shapes[kind], leaves, list, 'Sky garden · '+kind)
-    if (kind === 'Tree' && props.Tree) place(props.Tree, bark, list, 'Sky garden · trunks')
+    const batch = (geometry,material,detail) => {
+      const mesh = new T.InstancedMesh(geometry,material,list.length)
+      mesh.name = 'Sky garden / '+kind+' / '+detail
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.frustumCulled=false
+      scene.add(mesh)
+      return mesh
+    }
+    const near=batch(props[kind],bark,'canopy')
+    const far=batch(props[kind+'Low'],bark,'distant')
+    const accent=batch(shapes[kind],leaves,'leaves')
+    const origin=new T.Vector3(Infinity,0,0)
+    ctx.tick((t,dt,camera)=>{
+      origin.copy(camera.position)
+      near.count=far.count=accent.count=0
+      for(const it of list){
+        p.set(it.x,it.y,it.z)
+        const d=p.distanceToSquared(origin)
+        if(d>640**2||!ctx.inView(p,18))continue
+        m.compose(p,q.setFromAxisAngle(up,it.yaw),s.setScalar(it.scale))
+        const mesh=d<100**2?near:far
+        mesh.setMatrixAt(mesh.count++,m)
+        if(d<67**2)accent.setMatrixAt(accent.count++,m)
+      }
+      for(const mesh of [near,far,accent]){
+        mesh.visible=mesh.count>0
+        if(mesh.visible)mesh.instanceMatrix.needsUpdate=true
+      }
+    })
   }
 
   // ---- Vines over the edges near the gardens.
@@ -369,51 +373,96 @@ export function wilds(ctx, game, props) {
     const geometry = new T.PlaneGeometry(1, 1, 1, 8)
     geometry.translate(0, -.5, 0)
     const hang = new Float32Array(vines.length*4)
-    vines.forEach((v, i) => hang[i*4+3] = v.phase)
-    geometry.setAttribute('hang', new T.InstancedBufferAttribute(hang, 4))
+    const phase=new T.InstancedBufferAttribute(hang,4)
+    geometry.setAttribute('hang',phase)
     const mesh = new T.InstancedMesh(geometry, new T.ShaderMaterial({name:'Vines', side:T.DoubleSide, uniforms:shared,
       vertexShader:vineVertex, fragmentShader:vineFragment}), vines.length)
-    vines.forEach((v, i) => {
-      m.compose(p.set(v.x, v.y, v.z), q.setFromAxisAngle(up, v.yaw+Math.PI/2), s.set(.7+rand()*.5, v.length, 1))
-      mesh.setMatrixAt(i, m)
+    // Culling one strand at a time would test the same roof up to 28 times.
+    const clusters=new Map()
+    for(const v of vines){
+      const key=Math.floor(v.x/32)+128*Math.floor(v.z/32)
+      if(!clusters.has(key))clusters.set(key,{box:new T.Box3(),strands:[]})
+      const group=clusters.get(key)
+      group.box.expandByPoint(p.set(v.x,v.y-v.length,v.z))
+      group.box.expandByPoint(p.set(v.x,v.y,v.z))
+      v.matrix=new T.Matrix4().compose(p,q.setFromAxisAngle(up,v.yaw),s.set(.7+rand()*.5,v.length,1))
+      group.strands.push(v)
+    }
+    for(const group of clusters.values())group.sphere=group.box.getBoundingSphere(new T.Sphere())
+    mesh.frustumCulled=false
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    phase.setUsage(T.DynamicDrawUsage)
+    ctx.tick((t,dt,camera)=>{
+      let changed=false
+      for(const group of clusters.values()){
+        const {center,radius}=group.sphere
+        const visible=center.distanceToSquared(camera.position)<(520+radius)**2&&ctx.inView(center,radius+2)
+        if(visible!==group.visible)changed=true
+        group.visible=visible
+      }
+      if(!changed)return
+      mesh.count=0
+      for(const group of clusters.values()){
+        if(!group.visible)continue
+        for(const v of group.strands){
+          phase.setW(mesh.count,v.phase)
+          mesh.setMatrixAt(mesh.count++,v.matrix)
+        }
+      }
+      mesh.visible=mesh.count>0
+      mesh.instanceMatrix.needsUpdate=phase.needsUpdate=true
     })
-    mesh.computeBoundingSphere()
     mesh.name = 'Vines'
     scene.add(mesh)
   }
 
   // ---- Waterfalls off tall towers.
   const falls = []
-  for (let tries=0; tries<2500 && falls.length<3; tries++) {
-    const x = -820+rand()*1640, z = -100+rand()*1150
+  // Find a straight parapet, then test both edges of the falling sheet.
+  // Resolve the landing against the surface on its actual ballistic path.
+  for (let tries=0; tries<5400 && falls.length<9; tries++) {
+    const [x,z] = district(tries)
     const h = roof(x, z)
-    if (h < 90 || falls.some(f => Math.hypot(f.x-x, f.z-z) < 300)) continue
-    const angle = rand()*6.283, dx = Math.cos(angle), dz = Math.sin(angle)
-    let d = 1
-    while (d < 50 && Math.abs(roof(x+dx*d, z+dz*d)-h) < 1.5) d += 1
-    if (d >= 50) continue
-    const ex = x+dx*d, ez = z+dz*d
-    const base = roof(ex+dx*18, ez+dz*18)
-    if (h-base < 60) continue
-    // Is the fall clear of other towers all the way down?
-    if (motor.cast(a.set(ex+dx*9, h-3, ez+dz*9), b.set(ex+dx*15, base+3, ez+dz*15), 2.5, false) < a.distanceTo(b)-.1) continue
-    falls.push({x:ex, z:ez, top:h, base, dx, dz})
+    if (h<90 || falls.some(f=>Math.hypot(f.x-x,f.z-z)<300)) continue
+    const side=Math.floor(rand()*4), dx=[1,0,-1,0][side], dz=[0,1,0,-1][side]
+    let d=1
+    while(d<50 && Math.abs(roof(x+dx*d,z+dz*d)-h)<1.5)d++
+    if(d>=50)continue
+    const ex=x+dx*d,ez=z+dz*d
+    const width=9+rand()*9
+    const bank=(r,out)=>roof(ex+dx*out-dz*r,ez+dz*out+dx*r)
+    if(![-.5,0,.5].every(k=>Math.abs(bank(k*width,-1.5)-h)<1.5&&bank(k*width,3)<h-7))continue
+    let base=bank(0,12)
+    for(let step=0;step<3 && h-base>=60;step++)base=bank(0,2.2*Math.sqrt(2*(h-base)/9.8))
+    if(h-base<60 || base< -24)continue
+    const reach=2.2*Math.sqrt(2*(h-base)/9.8)
+    if(![-.5,0,.5].every(k=>{
+      const r=k*width
+      const at=(point,u)=>point.set(ex+dx*reach*u-dz*r*(1+.26*u),h-(h-base)*u*u,ez+dz*reach*u+dx*r*(1+.26*u))
+      for(let j=1;j<6;j++){
+        at(a,j/6)
+        at(b,(j+1)/6)
+        if(motor.cast(a,b,.45,false)<a.distanceTo(b)-1)return false
+      }
+      return true
+    }))continue
+    falls.push({x:ex,z:ez,top:h,base,dx,dz,width})
   }
   const fallMat = mark(new T.ShaderMaterial({name:'Waterfall', side:T.DoubleSide, uniforms:shared,
     vertexShader:fallVertex, fragmentShader:fallFragment}))
   const puffs = []
   for (const f of falls) {
-    const rows = 48, cols = 10, width = 18+rand()*10
+    const rows = 48, cols = 20, width = f.width
     const positions = [], uvs = [], index = []
     const height = f.top-f.base
     for (let j=0; j<=rows; j++) {
-      const v = j/rows
+      const v = (j/rows)**2
       const out = 2.2*Math.sqrt(2*height*v/9.8)
-      const spread = width*(1+.5*v)
+      const spread = width*(1+.26*Math.sqrt(v))
       for (let i=0; i<=cols; i++) {
         const u2 = i/cols-.5
         positions.push(f.x+f.dx*(out+.3)-f.dz*u2*spread, f.top-.2-height*v, f.z+f.dz*(out+.3)+f.dx*u2*spread)
-        uvs.push(i/cols, v)
+        uvs.push(i/cols, Math.sqrt(v), Math.sqrt(2*height/9.8))
         if (i && j) {
           const c = j*(cols+1)+i
           index.push(c-cols-2, c-cols-1, c-1, c-cols-1, c, c-1)
@@ -422,10 +471,9 @@ export function wilds(ctx, game, props) {
     }
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
+    geometry.setAttribute('flow', new T.Float32BufferAttribute(uvs, 3))
     geometry.setIndex(index)
     const mesh = new T.Mesh(geometry, fallMat)
-    mesh.frustumCulled = false
     mesh.name = 'Waterfall'
     scene.add(mesh)
     const footX = f.x+f.dx*(2.2*Math.sqrt(2*height/9.8)), footZ = f.z+f.dz*(2.2*Math.sqrt(2*height/9.8))
@@ -446,42 +494,13 @@ export function wilds(ctx, game, props) {
 
   // ---- Bats around the highest crowns, starting with the summit.
   const roosts = [{x:94, y:478, z:294}]
-  for (let tries=0; tries<300 && roosts.length<4; tries++) {
-    const x = -800+rand()*1600, z = -100+rand()*1200
+  for (let tries=0; tries<600 && roosts.length<10; tries++) {
+    const [x,z] = district(tries)
     const h = roof(x, z, .5)
     if (h > 170 && roosts.every(r => Math.hypot(r.x-x, r.z-z) > 300)) roosts.push({x, y:h+12, z})
   }
-  const flock = []
-  for (const r of roosts) for (let i=0; i<36; i++) {
-    flock.push({r, radius:14+rand()*40, speed:(rand()<.5?-1:1)*(.35+rand()*.5), phase:rand()*6.283,
-      lift:rand()*18, wobble:rand()*6.283})
-  }
-  const batGeo = new T.InstancedBufferGeometry()
-  batGeo.setAttribute('position', new T.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3))
-  batGeo.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2))
-  batGeo.setIndex([0, 1, 2, 0, 2, 3])
-  const batData = new Float32Array(flock.length*4)
-  const batAttr = new T.InstancedBufferAttribute(batData, 4)
-  batAttr.setUsage(T.DynamicDrawUsage)
-  batGeo.setAttribute('bat', batAttr)
-  batGeo.instanceCount = flock.length
-  const bats = new T.Mesh(batGeo, new T.ShaderMaterial({name:'Bats', side:T.DoubleSide, uniforms:shared,
-    vertexShader:batVertex, fragmentShader:batFragment}))
-  bats.frustumCulled = false
-  scene.add(bats)
-
-  ctx.tick(t => {
-    flock.forEach((f, i) => {
-      const angle = f.phase+t*f.speed
-      const r = f.radius*(1+.25*Math.sin(t*.7+f.wobble))
-      batData[i*4] = f.r.x+Math.cos(angle)*r
-      batData[i*4+1] = f.r.y+f.lift+Math.sin(t*1.9+f.wobble)*3
-      batData[i*4+2] = f.r.z+Math.sin(angle)*r
-      batData[i*4+3] = f.phase
-    })
-    batAttr.needsUpdate = true
-  })
+  const life=fauna(ctx,game,roosts)
   ctx.wilds = {gardens:spots.length, trees:plants.Tree.length, bushes:plants.Bush.length,
-    vines:vines.length, falls, bats:flock.length, spots, roosts}
+    vines:vines.length, falls, bats:life.bats, robots:life.robots, ready:life.ready, spots, roosts}
   return ctx.wilds
 }

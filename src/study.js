@@ -17,7 +17,7 @@ export function study(ctx,game){
       grip=jump=false
       game.reset(frame)
     }
-    // Move the body without restarting the scene, to test a race ring by ring.
+    // Move the body without restarting the scene, to inspect the world.
     if(warp){
       motor.position.fromArray(warp)
       motor.velocity.fromArray(frame.velocity||[0,0,0])
@@ -41,12 +41,12 @@ export function study(ctx,game){
       eye:actor.eyes.toArray(),camera:camera.position.toArray(),yaw:lens.yaw,pitch:lens.pitch,
       rise:lens.rise,arm:lens.arm,fov:camera.fov,frame:renderer.info.render.frame,
       calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
-      textures:renderer.info.memory.textures,reversed:camera.reversedDepth,mark:game.listen().mark,
-      race:game.race.state,sound}
+      textures:renderer.info.memory.textures,reversed:camera.reversedDepth,fuel:motor.fuel,
+      driving:game.car.active,sound}
   }
   // A map of what a vertical ray meets first, from one height towards
   // another, every `step` metres: the roofs from above, or from the street
-  // the underside of a deck. Used to plan race routes.
+  // the underside of a deck. Used to check deck clearance.
   function heights(x0,z0,x1,z1,step,from=600,to=-30){
     const a=new Vector3(),b=new Vector3(),rows=[]
     for(let z=z0;z<=z1;z+=step){

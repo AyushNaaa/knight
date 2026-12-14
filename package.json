@@ -2,7 +2,7 @@
   "name": "vanta",
   "version": "1.0.0",
   "private": true,
-  "description": "VANTA: Neo City. A neo-noir web-swinging, gliding and jet-boosting game in a painted city under a red sky. Forked from swing.",
+  "description": "VANTA: Neo City. A free-roam grapple, glide and driving game across three neon islands. Forked from swing.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -17,7 +17,7 @@
     "preview": "node scripts/static.mjs",
     "test:activity": "node --test \"test/*.test.mjs\"",
     "test:footing": "vite build --mode capture && node scripts/replay.mjs --footing --size 800x450",
-    "test:course": "vite build --mode capture && node test/course.mjs",
+    "test:nightfall": "node test/nightfall.mjs",
     "capture": "vite build --mode capture"
   },
   "dependencies": {

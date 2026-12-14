@@ -1,6 +1,6 @@
 import { CanvasTexture, FrontSide } from 'three'
 import { Batch, rng } from '../batch.js'
-import { annex, asphalt, grid, bikeway, halfRoad, walkY } from './map.js'
+import { annex, asphalt, grid, bikeway, halfRoad, walkY, avenue, kilnRows } from './map.js'
 import { runoff, roadGlaze } from './rain.js'
 import { ironPrints, streetMetal } from './iron.js'
 
@@ -330,6 +330,32 @@ function surface(ctx) {
         tile(x,c,Math.PI,face(),(c-a)/2)
       }
       for(const [l,e] of gaps) blank(l,e,a,c)
+    }
+  }
+  // Cut road tiles to the outline of each working basin, retaining the
+  // textured tire prints and wet asphalt UVs used by the spray pass.
+  if(ctx.archipelago) {
+    const last=kilnRows.at(-1)
+    for(const [i,row] of [...kilnRows,{...last,z:last.end}].entries()){
+      const {z,end,left,right}=row, prev=kilnRows[i-1]??row
+      const low=Math.min(prev.left,left),high=Math.max(prev.right,right)
+      const h=halfRoad(z)
+      for(let k=low;k<=high;k++){
+        const x=avenue(k)
+        tile(x,z-h,0,h===6?'small':'broad',2*h)
+        if(k===high)break
+        const key=h===9?'el':z===-120?'quay':bikeway(z)?'cycle':'back'
+        tile(x+9,z,Math.PI/2,key,32)
+        tile(x+73,z,-Math.PI/2,key,32)
+      }
+      if(i===kilnRows.length)break
+      const a=z+h,c=end-halfRoad(end)
+      for(let k=left;k<=right;k++){
+        const x=avenue(k)
+        tile(x,a,0,'express',(c-a)/2)
+        tile(x,c,Math.PI,'avenue',(c-a)/2)
+        if(k!==right)blank(x+9,x+73,a,c)
+      }
     }
   }
   backdrop.build(ctx,{name:'Courtyards',shadow:false,side:FrontSide})

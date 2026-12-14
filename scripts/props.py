@@ -1,315 +1,409 @@
-"""Build the neo-city props in Blender: an aerocar for the sky lanes, a
-security drone, a mech dragon and an advertising airship.
+"""Build Vanta's sky fleet and roof plants, including distance variants.
 
-Each is a signed-distance sculpt (the same toolkit as the hero), polygonized,
-then decimated in Blender. Per-vertex attributes tell the shaders what each
-part is (_PART) and, on the dragon, where it sits along the spine (_SPINE)
-and out along a wing (_WING), so the body can undulate and the wings beat
-in the vertex shader.
+All cross sections and panel edges are authored in metres, with Y up and the
+nose toward +Z. Blender orients and triangulates each disconnected shell.
+Outputs are consumed directly by world/neo.js and world/wilds.js.
 
-    python scripts/props.py art/props.glb      (bpy 4.2 and scikit-image)
+    python scripts/props.py art/props.glb
 """
-import json
-import math
-import struct
-import sys
+from math import cos, pi, sin, tau
 from pathlib import Path
-
-import numpy as np
-from skimage.measure import marching_cubes
+from random import Random
+import sys
 
 import bpy
+import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent))
-from hero import ellipsoid, round_cone, box, smin, smax, rot_z, unit, GLB  # noqa: E402
+from flightkit import Shells, X, Y, Z
+from hero import GLB, unit
 
-
-def rot_x(deg):
-    t = math.radians(deg)
-    c, s = math.cos(t), math.sin(t)
-    return np.array(((1, 0, 0), (0, c, -s), (0, s, c)))
+O = np.zeros(3)
 
 
-def rot_y(deg):
-    t = math.radians(deg)
-    c, s = math.cos(t), math.sin(t)
-    return np.array(((c, 0, s), (0, 1, 0), (-s, 0, c)))
+def beam(m, mat, a, b, r, tip=None, n=6):
+    a, b = np.asarray(a), np.asarray(b)
+    m.tube(mat, a, unit(b-a), [(0, r), (np.linalg.norm(b-a), r if tip is None else tip)], n)
 
 
-class Sculpt:
-    """A list of signed-distance primitives, smooth-unioned in order."""
-    def __init__(self, voxel, lo, hi):
-        self.voxel, self.lo, self.hi = voxel, np.asarray(lo, float), np.asarray(hi, float)
-        self.prims = []
-
-    def add(self, fn, lo, hi, k, part, op='union'):
-        self.prims.append(dict(fn=fn, lo=np.asarray(lo, float), hi=np.asarray(hi, float), k=k, part=part, op=op))
-
-    def ellipsoid(self, c, r, k, part, basis=None, op='union'):
-        c = np.asarray(c, float)
-        m = max(r)
-        self.add(lambda p: ellipsoid(p, c, r, basis), c - m, c + m, k, part, op)
-
-    def cone(self, a, b, r1, r2, k, part, op='union'):
-        a, b = np.asarray(a, float), np.asarray(b, float)
-        m = max(r1, r2)
-        self.add(lambda p: round_cone(p, a, b, r1, r2), np.minimum(a, b) - m, np.maximum(a, b) + m, k, part, op)
-
-    def box(self, c, half, basis, r, k, part, op='union'):
-        c = np.asarray(c, float)
-        m = max(half)*1.75
-        self.add(lambda p: box(p, c, half, basis, r), c - m, c + m, k, part, op)
-
-    def build(self, ratio_faces):
-        v = self.voxel
-        shape = np.ceil((self.hi - self.lo)/v).astype(int) + 1
-        D = np.full(shape, 1., np.float32)
-        for prim in self.prims:
-            pad = prim['k']*1.5 + 4*v
-            i0 = np.clip(np.floor((prim['lo'] - pad - self.lo)/v).astype(int), 0, shape - 1)
-            i1 = np.clip(np.ceil((prim['hi'] + pad - self.lo)/v).astype(int) + 1, 0, shape)
-            axes = [self.lo[j] + v*np.arange(i0[j], i1[j]) for j in range(3)]
-            X, Y, Z = np.meshgrid(*axes, indexing='ij')
-            p = np.stack((X.ravel(), Y.ravel(), Z.ravel()), axis=-1)
-            d = prim['fn'](p).reshape(X.shape).astype(np.float32)
-            block = D[i0[0]:i1[0], i0[1]:i1[1], i0[2]:i1[2]]
-            if prim['op'] == 'subtract':
-                block[...] = smax(block, -d, prim['k'])
-            elif prim['op'] == 'intersect':
-                block[...] = smax(block, d, prim['k'])
-            else:
-                block[...] = smin(block, d, prim['k'])
-        verts, faces, _, _ = marching_cubes(D, 0., spacing=(v,)*3, allow_degenerate=False)
-        verts += self.lo
-        tri = verts[faces]
-        if np.einsum('ij,ij->i', tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum() < 0:
-            faces = faces[:, ::-1]
-        return decimate(verts, faces, ratio_faces)
-
-    def parts(self, points):
-        best = np.full(len(points), np.inf)
-        part = np.zeros(len(points))
-        for prim in self.prims:
-            if prim['op'] != 'union':
-                continue
-            d = prim['fn'](points)
-            closer = d < best - 1e-5
-            best = np.where(closer, d, best)
-            part = np.where(closer, prim['part'], part)
-        return part
+def hull(m, mat, rows, n, power=.7):
+    """Rounded rectangular sections of a fuselage along its Z axis."""
+    power_curve = lambda v: np.sign(v)*abs(v)**power
+    ring = [(power_curve(cos(i*tau/n)), power_curve(sin(i*tau/n))) for i in range(n)]
+    m.loft(mat, [[(x*rx, cy+y*ry, z) for x, y in ring] for z, cy, rx, ry in rows])
 
 
-def decimate(verts, faces, target):
-    mesh = bpy.data.meshes.new('prop')
-    mesh.from_pydata([(x, -z, y) for x, y, z in verts], [], faces.tolist())
-    mesh.validate()
-    obj = bpy.data.objects.new('prop', mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    bpy.context.view_layer.objects.active = obj
-    obj.select_set(True)
-    relax = obj.modifiers.new('relax', 'CORRECTIVE_SMOOTH')
-    relax.iterations = 3
-    relax.use_only_smooth = True
-    reduce = obj.modifiers.new('reduce', 'DECIMATE')
-    reduce.ratio = min(1., target/len(faces))
-    reduce.use_collapse_triangulate = True
-    bpy.ops.object.modifier_apply(modifier='relax')
-    bpy.ops.object.modifier_apply(modifier='reduce')
-    for poly in mesh.polygons:
-        poly.use_smooth = True
-    mesh.calc_loop_triangles()
-    points = np.array([(v.co.x, v.co.z, -v.co.y) for v in mesh.vertices], np.float32)
-    normals = np.array([(v.normal.x, v.normal.z, -v.normal.y) for v in mesh.vertices], np.float32)
-    tris = np.array([t.vertices[:] for t in mesh.loop_triangles], np.uint32).ravel()
-    bpy.data.objects.remove(obj)
-    return points, normals, tris
+def aerocar(m, low):
+    # Paint, smoked glass, white bars, brake lights, crimson lift cells,
+    # brushed metal. Distinct upper and underbody so a fly-by reads below.
+    steps = 8 if low else 16
+    hull(m, 0, [(-2.33, .47, .81, .15), (-1.96, .52, .96, .29),
+                (-.93, .49, 1.02, .33), (.48, .48, .95, .31),
+                (1.58, .49, .91, .22), (2.36, .42, .76, .108)], steps)
+    hull(m, 1, [(-1.76, .74, .76, .085), (-.72, .93, .71, .31),
+                (.35, .96, .65, .29), (1.57, .66, .71, .078)], steps)
+    for sign in (-1, 1):
+        side = sign*X
+        hub = side*.87+Y*.434
+        m.tube(0, hub, Z, [(-2.45, .21), (-2.2, .32), (-1.03, .245), (-.21, .13)], steps)
+        m.tube(3, hub, Z, [(-2.54, .155), (-2.45, .21)], steps)
+        m.panel(2, [(x*sign, y, z) for x, y, z in [
+            (.34, .527, 2.394), (.73, .54, 2.379), (.88, .59, 2.02), (.826, .514, 2.04),
+            (.71, .47, 2.389), (.32, .46, 2.398)]], .088*Z)
+        beam(m, 4, (sign*.55, .175, 1.37), (sign*.55, .164, -1.8), .044)
+        m.panel(0, [(sign*x, y, z) for x, y, z in [
+            (.71, .68, -.81), (1.09, .68, -2.09), (1.2, 1.14, -2.57), (.98, 1.06, -1.94)]],
+            side*.09)
+        if low:
+            continue
+        for r, z, material in [(.213, -2.445, 5), (.27, -2.37, 1), (.297, -2.29, 5)]:
+            m.tube(material, hub, Z, [(z-.02, r), (z, r+.02), (z+.046, r+.017)], 14)
+        m.tube(1, hub, Z, [(-2.56, .083), (-2.53, .109)], 12)
+        m.tube(2, hub, Z, [(-2.565, .046), (-2.555, .046)], 12)
+        # Wing fences, split canopy frame, air intakes and door sills.
+        m.panel(5, [side*x+Y*y+Z*z for x, y, z in [
+            (.871, .34, 1.88), (1.11, .5, .05), (1.16, .49, -.9), (1.06, .23, -1.3)]], side*.18)
+        m.panel(1, [side*x+Y*y+Z*z for x, y, z in [
+            (1.017, .62, .3), (1.11, .7, -.81), (1.12, .51, -.79),
+            (1.062, .5, -.16)]], side*.15)
+        for i in range(4):
+            z = -.66+.14*i
+            beam(m, 5, (sign*1.109, .52, z), (sign*1.107, .68, z-.067), .017)
+        beam(m, 0, (sign*.75, .73, -.31), (sign*.53, 1.229, -.57), .057)
+        beam(m, 5, (sign*.69, .72, 1.44), (sign*.514, 1.18, .32), .036)
+        beam(m, 2, (sign*.975, .53, .393), (sign*.87, .526, 1.44), .014)
+        beam(m, 1, (sign*.432, .24, 1.72), (sign*.43, .19, -2.), .119)
+        for z in (-1.7, -.28, .86):
+            m.tube(4, side*.45+Z*z, Y, [(.096, .115), (.142, .153)], 10)
+    beam(m, 3, (-.71, .514, -2.34), (.71, .514, -2.34), .038)
+    if not low:
+        hull(m, 0, [(-.916, 1.17, .516, .056), (-.47, 1.23, .563, .064),
+                    (.357, 1.199, .467, .076)], 12)
+        hull(m, 1, [(1.58, .305, .878, .087), (2.42, .297, .779, .032)], 10)
 
 
-# ------------------------------------------------------------------ aerocar
-# Parts: 0 paint, 1 canopy glass, 2 headlight strip, 3 thrusters, 4 underglow.
-def aerocar():
-    s = Sculpt(.045, (-1.3, -.1, -2.7), (1.3, 1.5, 2.7))
-    flat = np.eye(3)
-    s.ellipsoid((0, .55, .05), (.98, .36, 2.35), .25, 0)
-    s.box((0, .5, -.2), (.9, .26, 1.9), flat, .22, .3, 0)
-    s.ellipsoid((0, .9, .25), (.66, .34, 1.15), .12, 1)
-    for x in (-1, 1):
-        s.cone((x*.88, .42, -1.0), (x*.92, .42, -2.45), .3, .26, .1, 0)
-        s.ellipsoid((x*.93, .42, -2.45), (.2, .2, .06), .03, 3)
-        s.box((x*.55, .55, 2.12), (.26, .04, .08), flat, .03, .02, 2)
-        s.box((x*.7, .62, -2.28), (.22, .06, .05), flat, .03, .02, 3)
-        s.box((x*.45, .2, .2), (.2, .05, 1.4), flat, .04, .05, 4)
-    # A wedge nose: cut the top front away at a slant.
-    s.box((0, 1.25, 2.3), (1.4, .5, 1.0), rot_x(-24), .05, .08, 0, op='subtract')
-    s.box((0, .73, -2.38), (.9, .08, .2), rot_x(18), .03, .05, 0)
-    return s, s.build(1400)
+def drone(m, low):
+    n = 8 if low else 14
+    hull(m, 0, [(-.41, .04, .11, .06), (-.23, .055, .29, .101),
+                (.093, .023, .31, .128), (.4, .002, .182, .074)], n)
+    m.tube(1, O, Y, [(-.184, .093), (-.121, .218), (.029, .242)], n)
+    m.tube(2, O, Y, [(.136, .097), (.178, .058)], n)
+    axis = unit((0, -.52, 1))
+    eye = np.array([0., -.088, .266])
+    m.tube(1, eye, axis, [(-.05, .134), (.065, .144), (.098, .127)], n)
+    m.tube(3, eye, axis, [(.096, .096), (.125, .078)], n)
+    if not low:
+        m.tube(5, eye, axis, [(.081, .141), (.112, .128)], n)
+        m.tube(3, eye, axis, [(.123, .071), (.138, .038)], n)
+        for sign in (1, -1):
+            beam(m, 5, (sign*.13, .021, -.31), (sign*.216, .246, -.451), .014, .008)
+            beam(m, 2, (sign*.16, .027, .373), (sign*.062, .027, .412), .016)
+    for i in range(4):
+        a = pi*.25+pi*.5*i
+        radial = X*sin(a)+Z*cos(a)
+        hub = radial*.58+Y*.038
+        beam(m, 0, radial*.204, hub, .051, .024)
+        # Open annulus, with stepped ribs and a concentric nacelle.
+        radial_steps = 10 if low else 20
+        for j in range(radial_steps):
+            def ring(k):
+                direction = X*cos(k*tau/radial_steps)+Z*sin(k*tau/radial_steps)
+                return [hub+direction*r+Y*y for r, y in [
+                    (.171, -.031), (.214, -.024), (.218, .024), (.184, .039)]]
+            m.loft(1 if low or j % 5 else 4, [ring(j), ring(j+1)])
+        m.tube(5, hub, Y, [(-.054, .036), (.036, .049), (.065, .021)], n)
+        if not low:
+            for j in range(4):
+                e = X*cos(j*pi*.5)+Z*sin(j*pi*.5)
+                side = np.cross(e, Y)
+                m.panel(6+i, [hub+r*e+w*side+Y*y for r, w, y in [
+                    (.024, -.021, -.006), (.164, -.008, -.008), (.16, .025, .012), (.037, .014, .011)]],
+                    Y*.009)
+            beam(m, 4, hub-radial*.224+Y*.046, radial*.21+Y*.078, .011)
 
 
-# -------------------------------------------------------------------- drone
-# Parts: 0 shell, 1 dark rotor ring, 2 red lamp, 3 cyan eye.
-def drone():
-    s = Sculpt(.02, (-.8, -.35, -.8), (.8, .35, .8))
-    flat = np.eye(3)
-    s.ellipsoid((0, 0, 0), (.3, .16, .38), .05, 0)
-    s.ellipsoid((0, -.1, .22), (.11, .07, .1), .03, 3)
-    for a in range(4):
-        t = math.radians(45 + 90*a)
-        tip = np.array((math.sin(t)*.55, .05, math.cos(t)*.55))
-        s.cone((0, .02, 0), tip, .05, .035, .04, 0)
-        s.box(tip, (.22, .025, .22), flat, .02, .02, 1)
-        s.box(tip, (.19, .04, .19), flat, .02, .01, 1, op='subtract')
-    s.ellipsoid((0, .17, -.1), (.05, .04, .05), .02, 2)
-    return s, s.build(500)
+def dragon(m, low):
+    # Body axis is a chain of hinged plates. Each ring carries its own energy
+    # gasket. The vertex shader animates all parts from the same spine.
+    n = 7 if low else 15
+    def center(z):
+        return np.array([0., np.interp(z, [-24,-10,3,8,14,18], [-1.7,-.3,.1,.12,2.75,4.7]), z])
+    def radius(z):
+        return np.interp(z, [-24,-10,1,6,10,16,18], [.22,1.,2.27,2.8,1.54,1.06,.99])
+    rings = np.linspace(-22.5, 18.2, 27)
+    for i, z in enumerate(rings):
+        c, r = center(z), radius(z)
+        dr = unit(center(z+.7)-center(z-.7))
+        m.tube(1, c, dr, [(-1.01, r*.66), (1.04, r*.64)], n, .88)
+        m.tube(0, c, dr, [(-.729, r*.93), (-.4, r), (.54, r*.94), (.695, r*.839)], n, .88)
+        if i%2 == 0 or not low:
+            m.tube(2, c, dr, [(-.822, r*.761), (-.731, r*.761)], n, .87)
+        if i%2 == 0 or z>6:
+            beam(m, 4, c+Y*.758*r, c+Y*(r*1.38+.5)-Z*(.66*r+.41), .26*r, .042, n=5)
+        if low:
+            continue
+        for sign in (-1, 1):
+            side = X*sign
+            m.panel(5, [c+(x*side+y*Y)*r+Z*d for x,y,d in [
+                (.61,.7,.53), (.985,.31,.56), (1.12,.03,-.57),
+                (.93,.37,-1.23), (.53,.74,-.41)]], side*r*.21)
+            m.panel(4, [c+(x*side+y*Y)*r+Z*d for x,y,d in [
+                (.99,.04,.48), (.9,-.48,.31), (.78,-.49,-.53),
+                (1.13,-.36,-1.36), (1.06,-.05,-.68)]], side*r*.16)
+            beam(m, 2, c+side*r*.971+Y*.31*r+Z*.451,
+                 c+side*r*1.07+Y*.18*r-Z*.429, .039)
+            if z>0:
+                beam(m, 4, c+side*.37*r-Y*.755*r, c+side*.76*r-Y*.46*r-Z*.62, .196, .077)
+    # Split crown, cheek louvers, an articulated jaw and heat-sink teeth.
+    h = center(19.55)
+    hull(m, 0, [(17.21, 4.77, 1.28, .885), (18.6, 4.91, 1.67, 1.39),
+                (20.19, 4.787, 1.374, 1.172), (21.61,4.51, .94,.66), (23.15,4.27,.73,.441)], n*2)
+    hull(m, 1, [(18.23,3.88,1.08,.54), (20.47,3.36,1.04,.441),
+                (22.,3.02,.791,.263), (23.12,3.06,.62,.147)], n)
+    for sign in (-1, 1):
+        side = sign*X
+        beam(m, 2, (sign*1.48,5.076,19.24), (sign*1.184,4.94,20.87), .351,.148)
+        m.panel(4, [side*x+Y*y+Z*z for x,y,z in [
+            (.61,6.04,19.26),(1.737,5.87,17.21),(1.879,5.22,19.47),(.856,5.085,21.615)]],
+            Y*.31)
+        for i in (0,1):
+            anchor = h+side*(.68+.509*i)+Y*(.98-.39*i)-Z*.418
+            horn = anchor+side*(1.13+.9*i)+Y*(2.-i*.5)-Z*(4.283+i)
+            beam(m,4,anchor,horn,.53,.043,n)
+            if not low:
+                edge=unit(horn-anchor)
+                for k in range(5):
+                    r=.577-k*.075
+                    m.tube(5 if k!=1 else 2, anchor+edge*k*.67, edge,
+                           [(0,r),(.28,r*.891)], 9)
+        m.panel(0, [side*x+Y*y+Z*z for x,y,z in [
+            (1.43,4.89,19.89),(1.271,4.837,20.969),(.946,4.337,21.73),
+            (1.289,3.72,20.63),(1.948,3.54,17.441)]],side*.376)
+        if not low:
+            # Enclose the heat exchangers in a swept cowl that joins the jaw.
+            m.panel(1,[side*x+Y*y+Z*z for x,y,z in [
+                (1.501,4.919,19.97),(2.031,4.904,16.16),(2.176,3.663,15.93),
+                (1.767,3.782,18.72)]],side*.893,.035)
+            for i in range(5):
+                z=19.-i*.53
+                beam(m,2,(sign*(1.687+i*.083),4.62,z),(sign*(1.811+i*.083),4.04,z-.59),.069)
+            for i in range(7):
+                z=21.22+i*.278
+                x=sign*(.968-i*.052)
+                beam(m,5,(x,4.067,z),(x*.934,3.51-.164*(i%3==0),z+.09),.119,.018)
+                beam(m,5,(x,3.181,z),(x*.987,3.479,z-.069),.088,.012)
+            beam(m,2,(sign*.63,4.591,22.73),(sign*.36,4.538,23.13),.089,.104)
+        beam(m,2,(sign*.331,3.648,20.04),(sign*.411,3.217,22.819),.103,.037)
+        # Folded limbs with exposed pushrods, bearings and hooked toes.
+        for forward in (1,-1):
+            base=side*1.94-Y*.82+Z*(7.14 if forward>0 else 1.)
+            knee=base+side*1.149-Y*2.061+Z*forward*1.589
+            ankle=knee-side*.591-Y*.389+Z*forward*1.937
+            beam(m,0,base,knee,.89,.581,n)
+            beam(m,1,knee,ankle,.485,.29,n)
+            m.tube(4,knee,side,[(-.419,.677),(.451,.674)],n)
+            m.tube(2,knee,side,[(.433,.378),(.523,.377)],n)
+            for i in range(-1,2):
+                talon=ankle+side*.346*i
+                joint=talon+Z*.421*forward-Y*.36
+                beam(m,4,talon,joint,.238,.131)
+                if not low:
+                    beam(m,5,joint,joint-Y*.41-Z*.317*forward,.135,.013)
+            if not low:
+                beam(m,5,knee+side*.296,ankle+side*.28,.146,.099)
+                beam(m,4,base-Y*.661,knee-side*.46,.193,.112)
+        # Swept fins stabilize the flexible tail.
+        m.panel(4,[(sign*x,y,z) for x,y,z in [
+            (0,-1.12,-21.21),(2.63,-.882,-24.51),(.411,-1.619,-23.691),(0,-1.738,-25.276)]],Y*.18)
+        beam(m,2,(0,-1.102,-21.36),(sign*2.52,-.879,-24.481),.086,.038)
+        # Tendons, folding plates and swept sails. The trailing corners
+        # stagger toward the tail instead of forming a straight fan.
+        shoulder=side*1.92+Y*1.05+Z*7.62
+        elbow=side*8.86+Y*3.43+Z*5.51
+        wrist=side*14.89+Y*3.091+Z*8.574
+        spars=[(shoulder,elbow,.97,.546),(elbow,wrist,.611,.426)]
+        tips=[side*x+Y*y+Z*z for x,y,z in [
+            (24.98,1.687,3.928),(23.946,.687,-2.768),(19.63,.116,-8.127),
+            (13.127,-.136,-11.19),(6.719,.26,-8.864),(2.092,.326,-4.122)]]
+        for p, q, r, end in spars:
+            beam(m,4,p,q,r,end,n)
+            beam(m,2,p+Y*r*.976,q+Y*end*.976,.136,.082)
+            if not low:
+                axis=unit(q-p)
+                beam(m,5,p-Z*r,q-Z*end,r*.28,end*.28)
+                for j in range(5):
+                    w=j/5
+                    width=(r*(1-w)+end*w)*1.073
+                    m.tube(5,p*(1-w)+q*w,axis,[(0,width),(.25,width*.981)],10)
+        for hinge in (wrist,elbow):
+            m.tube(1,hinge,Y,[(-.781,.547),(-.389,.891),(.359,.941),(.778,.669)],n)
+            m.tube(2,hinge,Y,[(.774,.57),(.812,.447)],n)
+            beam(m,5,hinge+Z*.413,hinge+Z*2.35+Y*.731,.31,.043)
+        for i, p in enumerate(tips):
+            start=wrist if i<4 else elbow if i==4 else shoulder
+            divisions = 2 if low else 4
+            axis = unit(p-start)
+            length = np.linalg.norm(p-start)
+            m.tube(4,start,axis,[(w*length,.44-.354*w) for w in np.linspace(0,1,divisions+1)],n)
+            if not low:
+                beam(m,2,start+Y*.374,p+Y*.107,.067,.027)
+        # Identical spacing on all three edges keeps adjacent sectors in
+        # register when the wing bends. The trailing edges scallop inwards.
+        def sail(a,b,c,bow=0):
+            sections=[]
+            bend=unit(a-(b+c)*.5)*bow
+            for v in np.linspace(0,1,divisions+1):
+                v=max(.003,v)
+                row=[]
+                for u in np.linspace(0,1,divisions+1):
+                    curve=bend*sin(pi*u)*v*v+Y*.49*sin(pi*u)*sin(pi*v)
+                    row.append((1-v)*a+v*((1-u)*b+u*c)+curve)
+                sections.append(row+[p-Y*.126 for p in reversed(row)])
+            m.loft(3,sections)
+        sail(shoulder,elbow,tips[4])
+        sail(elbow,wrist,tips[3])
+        for i in range(3):
+            sail(wrist,tips[i],tips[i+1],1.11)
+        sail(elbow,tips[3],tips[4],1.611)
+        sail(shoulder,tips[4],tips[5],1.018)
+        if not low:
+            # Additional articulated lamellae along the leading edge.
+            for i in range(7):
+                origin=wrist+(tips[0]-wrist)*(i+.32)/8
+                m.panel(5,[origin+side*x+Y*y+Z*z for x,y,z in [
+                    (-.346,.267,.1),(.343,.16,-.136),(.86,.127,-1.66),(-.111,.197,-1.146)]],Y*.26)
 
 
-# ------------------------------------------------------------------- dragon
-# Parts: 0 armour, 1 dark joints, 2 glowing eyes and vents, 3 wing membrane,
-# 4 wing struts. Length about 40 m, head toward +Z, wingspan about 46 m.
-def dragon():
-    s = Sculpt(.16, (-24, -6, -24), (24, 7.2, 23.6))
-    flat = np.eye(3)
-    # Torso and chest plates.
-    s.ellipsoid((0, 0, 4), (2.6, 2.1, 6.2), .8, 0)
-    s.ellipsoid((0, -.9, 6.5), (2.0, 1.4, 3.4), .6, 0)
-    for z in np.linspace(-1, 9, 6):
-        s.ellipsoid((0, 1.9, z), (1.4, .5, .95), .3, 0)
-        s.cone((0, 2.1, z), (0, 3.3, z - 1.2), .45, .05, .2, 0)
-    # Neck: armoured rings and dorsal spikes.
-    neck = [np.array((0, .8 + .55*i, 10 + 1.35*i)) for i in range(7)]
-    for i, c in enumerate(neck):
-        r = 1.35 - .07*i
-        s.ellipsoid(c, (r, r*.9, .75), .25, 0)
-        s.ellipsoid(c + (0, 0, .7), (r*.75, r*.7, .5), .15, 1)
-        s.cone(c + (0, r*.8, 0), c + (0, r*.8 + 1.0, -.9), .3, .04, .15, 0)
-    # Head: a long armoured skull, jaw, horns and glowing eyes.
-    h = np.array((0, 4.8, 19.8))
-    s.ellipsoid(h, (1.25, 1.0, 2.2), .35, 0)
-    s.ellipsoid(h + (0, -.55, 1.2), (.85, .5, 1.9), .3, 0)
-    s.ellipsoid(h + (0, -1.05, .7), (.7, .35, 1.6), .25, 1)
-    for x in (-1, 1):
-        s.cone(h + (x*.8, .7, -.6), h + (x*1.6, 1.9, -3.6), .32, .04, .2, 0)
-        s.cone(h + (x*.5, .9, -.9), h + (x*.7, 1.7, -3.1), .2, .03, .15, 0)
-        s.ellipsoid(h + (x*.72, .35, .9), (.22, .12, .35), .05, 2)
-    # Tail: tapering rings to a blade.
-    for i in range(16):
-        z = -2.2 - 1.3*i
-        r = 1.8*(1 - i/17.5) + .2
-        c = np.array((0, .2 - .08*i, z))
-        s.ellipsoid(c, (r, r*.85, .8), .22, 0)
-        s.ellipsoid(c + (0, 0, -.65), (r*.7, r*.65, .4), .1, 1)
-        if i % 2 == 0:
-            s.cone(c + (0, r*.8, 0), c + (0, r*.8 + .9*(1 - i/18), -.8), .25*(1 - i/20) + .05, .03, .1, 0)
-    tip = np.array((0, -1.1, -23.2))
-    s.box(tip, (1.6, .12, .9), flat, .08, .2, 0)
-    # Legs, folded for flight.
-    for x in (-1, 1):
-        s.cone((x*1.9, -1.2, 7.5), (x*2.3, -3.0, 8.8), .7, .45, .3, 0)
-        s.cone((x*2.3, -3.0, 8.8), (x*2.1, -3.6, 10.2), .45, .3, .2, 1)
-        s.cone((x*2.0, -1.0, 1.0), (x*2.5, -2.8, -.8), .9, .55, .35, 0)
-        s.cone((x*2.5, -2.8, -.8), (x*2.2, -2.6, -3.4), .55, .35, .25, 1)
-        # Vents along the flanks.
-        for z in (2.0, 4.0, 6.0):
-            s.box((x*2.45, -.2, z), (.12, .5, .25), flat, .05, .1, 2)
-    # Wings: a forearm and three long fingers carry membrane panels.
-    for x in (-1, 1):
-        shoulder = np.array((x*2.0, 1.6, 7.0))
-        elbow = np.array((x*9.5, 3.2, 5.5))
-        wrist = np.array((x*15.0, 2.6, 7.5))
-        s.cone(shoulder, elbow, .8, .55, .3, 4)
-        s.cone(elbow, wrist, .55, .4, .25, 4)
-        fingers = [np.array((x*23.0, 1.4, 4.0)), np.array((x*20.5, .4, -3.0)), np.array((x*13.5, .3, -7.5))]
-        for f in fingers:
-            s.cone(wrist, f, .32, .08, .15, 4)
-        s.cone(wrist, wrist + (x*.4, 1.6, 1.4), .3, .03, .1, 4)
-        # Membrane: thin slabs filling the triangles between struts.
-        panels = [(elbow, wrist, fingers[0]), (wrist, fingers[0], fingers[1]),
-                  (wrist, fingers[1], fingers[2]), (elbow, wrist, fingers[2]),
-                  (shoulder, elbow, fingers[2]), (shoulder, fingers[2], np.array((x*2.2, .6, -1.5)))]
-        for a, b, c in panels:
-            add_panel(s, a, b, c, .14, 3)
-    return s, s.build(16000)
+def airship(m, low):
+    n = 12 if low else 24
+    sections = [(-21.91,.66),(-19.489,2.69),(-14.68,4.32),(-9.14,5.41),(-3.23,6.04),
+                (2.31,6.15),(7.54,5.98),(13.44,5.01),(18.9,3.342),(21.27,1.69),(22.08,.324)]
+    m.tube(0,O,Z,sections,n,.959)
+    hull(m,1,[(-5.,-5.48,.671,.504),(-2.,-6.059,1.49,1.185),
+              (6.,-6.317,1.64,1.211),(9.73,-5.64,.84,.919)],n)
+    m.tube(3,O,Z,[(22.,.427),(22.518,.236)],n)
+    for side in (-X,X,-Y,Y):
+        thick=np.cross(side,Z)
+        m.panel(1,[side*r+Z*z+thick*.246 for r,z in [
+            (2.57,-20.73),(7.76,-22.31),(7.14,-18.94),(3.84,-12.484)]],thick*.492)
+        beam(m,3,side*7.731-Z*22.29,side*7.206-Z*19.232,.13)
+    for side in (-X,X):
+        m.panel(1,[side*6.33+Y*y+Z*z for y,z in [
+            (-3.29,-7.66),(3.841,-7.66),(3.841,10.76),(-3.29,10.76)]],side*2.56)
+        m.panel(2,[side*6.39+Y*y+Z*z for y,z in [
+            (-2.9,-7.),(3.5,-7.),(3.5,10.),(-2.9,10.)]],side*.25,.009)
+        pod=side*3.56-Y*4.024
+        m.tube(1,pod,Z,[(-12.96,.986),(-11.65,1.21),(-6.681,.857)],n)
+        m.tube(3,pod,Z,[(-13.164,.653),(-12.944,.761)],n)
+        if not low:
+            for i in range(3):
+                z=-12.89+i*.433
+                m.tube(4,pod,Z,[(z,1.103+.07*i),(z+.156,1.132+.08*i)],n)
+            beam(m,4,side*2.44-Y*3.743-Z*7.765,side*3.58-Y*4.043-Z*11.114,.164)
+            for i in range(8):
+                z=-.64+i*.87
+                m.panel(5,[side*1.602+Y*y+Z*(z+d) for y,d in [
+                    (-6.621,0),(-6.109,0),(-6.109,.532),(-6.59,.461)]],side*.328)
+    if low:
+        return
+    for z,r in sections[1:-1]:
+        m.tube(4,O,Z,[(z-.166,r+.061),(z,r+.133),(z+.166,r+.061)],n,.96)
+    for a in np.arange(0,tau,tau/8):
+        axis=X*cos(a)+Y*.96*sin(a)
+        for (z,r),(z1,r1) in zip(sections,sections[1:]):
+            beam(m,1,axis*r+Z*z,axis*r1+Z*z1,.062,n=5)
+    for y in (1,-1):
+        mast=Y*y*5.8+Z*1.2
+        beam(m,4,mast,mast+Y*y*3.3,.144,.056)
+        beam(m,3,mast+Y*y*3.3,mast+Y*y*3.6,.199)
 
 
-def add_panel(s, a, b, c, half, part):
-    a, b, c = map(np.asarray, (a, b, c))
-    n = unit(np.cross(b - a, c - a))
-
-    def fn(p):
-        q = p - a
-        dist = np.abs(q @ n) - half
-        # Inside the triangle, measured in its plane, slightly scalloped.
-        edges = []
-        for u, v in ((a, b), (b, c), (c, a)):
-            e = v - u
-            inward = unit(np.cross(n, e))
-            if np.dot(inward, (a + b + c)/3 - u) < 0:
-                inward = -inward
-            edges.append(-((p - u) @ inward))
-        inside = np.maximum.reduce(edges)
-        return np.maximum(dist, inside)
-    lo = np.minimum.reduce((a, b, c)) - .5
-    hi = np.maximum.reduce((a, b, c)) + .5
-    s.add(fn, lo, hi, .12, part)
+def crown(m,rng,center,radius,low):
+    # Irregular leaf masses: spiralling polar rings break up each clump
+    # instead of treating every branch termination as a sphere.
+    n = 4 if low else 7
+    spin = rng.random()*tau
+    levels = [(.26,-.52),(1,0),(.264,.72)] if low else [(.267,-.59),(.982,-.183),
+                                                           (.9,.331),(.36,.693)]
+    rings=[]
+    for i,(w,y) in enumerate(levels):
+        row=[]
+        for j in range(n):
+            a=spin+tau*j/n+.43*i
+            spread=(X*cos(a)+Z*sin(a))*rng.uniform(.786,1.2)*w
+            row.append(center+radius*(spread+Y*(y+rng.uniform(-.142,.142))))
+        rings.append(row)
+    m.loft(0,rings)
 
 
-# ------------------------------------------------------------------ airship
-# Parts: 0 hull, 1 dark gondola and fins, 2 screens, 3 lamps.
-def airship():
-    s = Sculpt(.3, (-8.5, -8.5, -24), (8.5, 7.5, 24))
-    flat = np.eye(3)
-    s.ellipsoid((0, 0, 0), (6.2, 6.0, 22.0), 1.0, 0)
-    for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        s.box((x*5.2, y*5.0, -17.5), (max(.25, abs(x)*2.6), max(.25, abs(y)*2.6), 2.8), flat, .2, .8, 1)
-    s.box((0, -6.6, 2.0), (1.4, .9, 4.5), flat, .5, .8, 1)
-    for x in (-1, 1):
-        s.box((x*5.75, .3, 1.5), (.35, 3.2, 8.5), flat, .2, .4, 2)
-    s.ellipsoid((0, 0, 21.6), (.5, .5, .5), .2, 3)
-    return s, s.build(4200)
+def tree(m, low):
+    rng=Random(318)
+    trunk=[(0,-.066,0,.271),(.02,.334,.061,.176),(.153,1.749,.081,.126),
+           (.068,2.47,.113,.102),(-.104,3.554,.178,.064),(.151,4.694,-.124,.025)]
+    n=5 if low else 9
+    m.loft(1,[[(x+r*cos(j*tau/n),y,z+r*sin(j*tau/n)) for j in range(n)] for x,y,z,r in trunk])
+    for i in range(8):
+        a=i*2.39996
+        d=X*sin(a)+Z*cos(a)
+        root=np.array([.112,1.811+.267*i,.083])
+        knee=root+d*(.662-.032*i)+Y*.667
+        fork=knee+d*(.611-.023*i)+Y*.367
+        beam(m,1,root,knee,.083,.055,4)
+        beam(m,1,knee,fork,.059,.026,4)
+        crown(m,rng,fork+Y*.407,1.089-.052*i,low)
+        if not low:
+            second=knee+np.cross(Y,d)*.572+Y*.52
+            beam(m,1,knee,second,.043,.018,4)
+            crown(m,rng,second+Y*.166,.568,False)
+            if i<5:
+                beam(m,1,(.03,.335,.021),d*.469,.106,.035,5)
+    crown(m,rng,np.array([.028,4.287,.051]),1.464,low)
+    crown(m,rng,np.array([.193,5.101,-.134]),.912,low)
 
 
-# ------------------------------------------------------------------ greenery
-# Parts: 0 leaves, 1 bark. Rooftop gardens: a round shrub and a small tree.
-def bush():
-    s = Sculpt(.05, (-1.2, -.1, -1.2), (1.2, 1.5, 1.2))
-    for (x, y, z, r) in ((0, .55, 0, .62), (.45, .45, .2, .45), (-.4, .5, -.25, .48), (.1, .95, -.1, .42), (-.2, .4, .45, .4)):
-        s.ellipsoid((x, y, z), (r, r*.85, r), .18, 0)
-    return s, s.build(170)
-
-
-def tree():
-    s = Sculpt(.08, (-2.4, -.1, -2.4), (2.4, 6.2, 2.4))
-    s.cone((0, 0, 0), (.15, 2.8, .1), .2, .12, .1, 1)
-    s.cone((.1, 2.2, .05), (1.0, 3.4, .4), .1, .06, .08, 1)
-    for (x, y, z, r) in ((0, 3.9, 0, 1.5), (1.0, 3.5, .5, 1.0), (-.9, 3.4, -.4, 1.05), (.2, 4.8, -.3, 1.0), (-.3, 3.3, .9, .9)):
-        s.ellipsoid((x, y, z), (r, r*.75, r), .35, 0)
-    return s, s.build(300)
+def bush(m, low):
+    rng=Random(31)
+    for i in range(6):
+        a=i*2.39996
+        d=X*sin(a)+Z*cos(a)
+        end=d*(.56-i*.088)+Y*(.35+i*.129)
+        beam(m,1,Y*.012,end,.049,.014,4)
+        crown(m,rng,end,.51-i*.014,low)
+        if not low:
+            crown(m,rng,end+d*.274,.273,False)
 
 
 def main(out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    glb = GLB()
-    glb.data['nodes'] = []
-    glb.data['scenes'] = [{'nodes': []}]
-    for name, make in (('Aerocar', aerocar), ('Drone', drone), ('Dragon', dragon), ('Airship', airship),
-                       ('Bush', bush), ('Tree', tree)):
-        sculpt, (points, normals, tris) = make()
-        attributes = dict(POSITION=glb.array(points, 'VEC3', bounds=True), NORMAL=glb.array(normals, 'VEC3'),
-                          _PART=glb.array(sculpt.parts(points.astype(float)).astype(np.float32), 'SCALAR'))
-        if name == 'Dragon':
-            # Spine: 0 at the snout, 1 at the tail tip. Wing: how far out along a wing.
-            spine = np.clip((23. - points[:, 2])/(23. + 23.5), 0, 1)
-            wing = np.clip((np.abs(points[:, 0]) - 2.0)/21.0, 0, 1)*np.sign(points[:, 0])
-            attributes['_SPINE'] = glb.array(spine.astype(np.float32), 'SCALAR')
-            attributes['_WING'] = glb.array(wing.astype(np.float32), 'SCALAR')
-        index = glb.array(tris, 'SCALAR', '<u2' if len(points) < 65536 else '<u4')
-        glb.data['meshes'].append(dict(name=name, primitives=[dict(attributes=attributes, indices=index)]))
-        glb.data['nodes'].append(dict(name=name, mesh=len(glb.data['meshes']) - 1))
-        glb.data['scenes'][0]['nodes'].append(len(glb.data['nodes']) - 1)
-        print(name, len(points), 'vertices', len(tris)//3, 'triangles', flush=True)
+    from landscape import crown as observatory, basalt
+    glb=GLB()
+    glb.data['nodes']=[]
+    glb.data['scenes']=[{'nodes':[]}]
+    for name,make in [('Aerocar',aerocar),('Drone',drone),('Dragon',dragon),
+                      ('Airship',airship),('Bush',bush),('Tree',tree),
+                      ('Observatory',observatory),('Basalt',basalt)]:
+        for low in (False,True):
+            label=name+('Low' if low else '')
+            shells=Shells(label)
+            make(shells,low)
+            mesh=shells.geometry()
+            points=mesh.points
+            attributes=dict(POSITION=glb.array(points,'VEC3',bounds=True),
+                            NORMAL=glb.array(mesh.normals,'VEC3'),
+                            _PART=glb.array(mesh.parts,'SCALAR'))
+            if name=='Dragon':
+                spine=np.clip((23.2-points[:,2])/48.5,0,1)
+                wing=np.clip((np.abs(points[:,0])-2.15)/22.85,0,1)*np.sign(points[:,0])
+                attributes['_SPINE']=glb.array(spine,'SCALAR')
+                attributes['_WING']=glb.array(wing,'SCALAR')
+            index=glb.array(mesh.indices,'SCALAR','<u2' if len(points)<65536 else '<u4')
+            glb.data['meshes'].append(dict(name=label,primitives=[dict(attributes=attributes,indices=index)]))
+            glb.data['nodes'].append(dict(name=label,mesh=len(glb.data['meshes'])-1))
+            glb.data['scenes'][0]['nodes'].append(len(glb.data['nodes'])-1)
+            print(label,len(points),'vertices',len(mesh.indices)//3,'triangles',flush=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     glb.write(out)
-    print('props', len(glb.blob)//1024, 'KiB', flush=True)
+    print('props',len(glb.blob)//1024,'KiB',flush=True)
 
 
 if __name__ == '__main__':
-    main(Path(sys.argv[1] if len(sys.argv) > 1 else 'art/props.glb').resolve())
+    main(Path(sys.argv[1] if len(sys.argv)>1 else 'art/props.glb').resolve())

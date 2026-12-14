@@ -83,10 +83,13 @@ export function gamepad(on, state, held, ui, invoke) {
     const move = scale(x,y,.16), aim = scale(u,v,.14)
     if (move || aim || down) ui.activity('controller')
     if (down & MENU) return invoke('togglePause')
-    // View restarts on the summit from anywhere, a race's results card included.
+    // View restarts on the summit.
     if (down & VIEW) return invoke('reset')
     if (state.paused) {
       if (down & B) invoke('togglePause')
+      else if (state.map && down & X) ui.waypoint(0)
+      else if (state.map && down & (LEFT | UP)) ui.waypoint(-1)
+      else if (state.map && down & (RIGHT | DOWN)) ui.waypoint(1)
       else if (down & A) ui.navigate(0)
       else if (down & UP) ui.navigate(-2)
       else if (down & DOWN) ui.navigate(2)
@@ -94,8 +97,7 @@ export function gamepad(on, state, held, ui, invoke) {
       else if (down & RIGHT) ui.navigate(1)
       return
     }
-    // A click of the right stick faces the race's sphere.
-    if (down & RS) invoke('face')
+    held.car?.set('pad',bits & RS)
     pad.x = x*move
     pad.y = -y*move
     pad.dx = -u*aim*2.8
@@ -109,12 +111,17 @@ export function gamepad(on, state, held, ui, invoke) {
     held.jet?.set('pad',bits & Y)
   }
 
-  on(window,'gamepadconnected',e=>{
-    const g = e.gamepad
-    if (index !== undefined || g.mapping !== 'standard' || g.axes.length < 4) return
+  function connect(g) {
+    if (index !== undefined || !g?.connected || g.mapping !== 'standard' || g.axes.length < 4) return
     index = g.index
     frame = requestAnimationFrame(poll)
-  })
+  }
+  on(window,'gamepadconnected',e=>connect(e.gamepad))
   on(window,'gamepaddisconnected',e=>{if(e.gamepad.index === index) disconnect()})
+  // The connection event can arrive while the city is still loading.
+  // Embedded pages may be denied access by the host's permissions policy.
+  try {
+    for (const g of navigator.getGamepads?.() ?? []) connect(g)
+  } catch {}
   return pad
 }

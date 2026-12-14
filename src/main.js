@@ -1,3 +1,4 @@
+import {horizon} from './world/horizon.js'
 import {Texture} from 'three'
 import {load} from './load.js'
 import {makeStage} from './render/index.js'
@@ -14,9 +15,8 @@ import {playStats} from './game/stats.js'
 import {perf} from './perf.js'
 import {graphics} from './graphics.js'
 import {vitals} from './vitals.js'
-import {leaderboard} from './game/routes/board.js'
-import {racePanel} from './game/routes/panel.js'
-import {summitLine} from './game/routes/today.js'
+import {engineSounds} from './game/vehicle.js'
+import {navigation,cityBlocks} from './game/navigation.js'
 
 const canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -35,6 +35,8 @@ function progress(value){
   const v=Math.max(Number(dial.getAttribute('aria-valuenow')),Math.round(value*100))
   dial.setAttribute('aria-valuenow',v)
   dial.style.setProperty('--fraction',v/100)
+  const phase=v<20?'Loading models':v<78?'Building districts':v<92?'Lighting the skyline':'Preparing flight'
+  document.getElementById('dawn-phase').textContent=phase+' / '+v+'%'
 }
 
 function failed(reason,error){
@@ -63,7 +65,7 @@ screen.querySelector('button').onclick=()=>location.reload()
 
 function realtime(ctx,game){
   const sound=createSound()
-  const suit=suitSounds(sound)
+  const suit=suitSounds(sound), engine=engineSounds(sound)
   // The suit's own moments get swing's accents: a burst and a rumble on
   // every jet, a smaller burst as the wings open.
   let lastJet=Infinity,lastGlide=false
@@ -79,57 +81,35 @@ function realtime(ctx,game){
   // Sound and music are on by default. Browsers let them start on the first key or tap.
   for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,()=>{sound.start()},{capture:true})
   const stats=playStats()
-  const {state,race}=game
-  // A finished run goes on the board from its results card.
-  const board=leaderboard()
-  const today=summitLine(board)
-  let card=0,tabbed=false
+  const {state,car}=game
+  let fromPlay=false
   const ui=controls(canvas,{
     sound,
-    toggleNight(){state.night=!state.night;sync()},
     togglePause(){
+      if(state.map)return this.map()
       state.paused=!state.paused
-      // Opening the menu is a moment to look for a board that was out of reach.
-      if(state.paused){stats?.idle();board.retry()}
-      // Closing the results card returns the city to free roam, with no
-      // course until a restart.
-      else{
-        tabbed=false
-        if(race.finished)race.roam()
-      }
+      if(state.paused)stats?.idle()
       sync()
     },
     quality(){gfx.cycle();sync()},
     toggleSound(){sound.toggle();sync()},
     toggleEffects(){sound.set('effects',!sound.effects);sync()},
     toggleMusic(){sound.set('music',!sound.music);sync()},
-    board(){tabbed=false;panel.board('menu')},
-    // Tab, from play or the pause menu: the leaderboard, and Tab again to leave it.
-    leaderboard(){
-      if(!board.available)return
-      if(panel.showing){
-        panel.back()
-        if(tabbed)this.togglePause()
+    map(){
+      if(!state.map){
+        fromPlay=!state.paused
+        state.paused=state.map=true
+        stats?.idle()
       }else{
-        tabbed=!state.paused
-        if(tabbed)this.togglePause()
-        panel.board(race.finished?'results':'menu')
+        state.map=false
+        state.paused=!fromPlay
       }
+      sync()
     },
-    // T, a tap on the race's arrow or a click of the right stick turns the
-    // view to the sphere the race leads to.
-    face(){if(!state.paused)game.lens.face()},
-    // R always goes back to the summit. During a run or on its results
-    // card that clears the race too, for a clean retry from the start.
     reset(){stats?.reset();game.summit();resume()}
   })
-  // ?debug exposes the running game for scripted checks.
+  const nav=navigation(ui.menu,game,ctx.plan)
   if(params.has('debug'))globalThis.vanta={ctx,game,ui,sound,state}
-  const panel=racePanel({host:ui.menu.raceCard,board,view:ui.menu.view,device:()=>ui.device})
-  ui.menu.raceKeys=panel.navigate
-  board.on(e=>{if(e.type==='status')sync()})
-  board.probe()
-
   let prev=performance.now(),lastStep=prev,pending=0,refresh=false,resize=false,moved=false
   const pace=gfx.pace(ctx.renderer,()=>{resize=true})
 
@@ -140,14 +120,16 @@ function realtime(ctx,game){
   }
 
   function resume(){
-    tabbed=false
+    state.map=false
     ui.reset()
     state.paused=false
     sync()
   }
   function sync(){
     ui.sync({...state,sound:sound.effects,music:sound.music,
-      boundary:game.motor.action.boundary,quality:quality.mode,board:board.available})
+      boundary:game.motor.action.boundary,quality:quality.mode})
+    nav.update(true)
+    engine(car,state.paused)
     sound.update(game.listen())
     pending=0;lastStep=prev=performance.now()
     refresh=true
@@ -184,7 +166,7 @@ function realtime(ctx,game){
     const began=perf.now()
     while(pending+1e-8+(n<expected?slack:-slack)>=beat&&n<12){
       const input=ui.read()
-      if(!moved&&(input.x||input.y||input.jump||input.grip||input.dive)){
+      if(!moved&&(input.x||input.y||input.jump||input.grip||input.dive||input.glide||input.jetDown||input.carDown)){
         moved=true
         report?.stage('input')
       }
@@ -192,7 +174,7 @@ function realtime(ctx,game){
       ui.feel?.(game.motor.action)
       if(sound.enabled)suit(game.motor.action)
       gearMoments(game.motor.action)
-      stats?.step(input,ui.device,game.motor.action,game.challengeOn,game.finished,beat,clock)
+      stats?.step(input,ui.device,game.motor.action,false,false,beat,clock)
       pending-=beat
       n++
       if(sound.enabled)sound.update(game.listen())
@@ -204,31 +186,14 @@ function realtime(ctx,game){
       stats?.painted()
       lastStep=now
     }
-    for(let news;(news=race.poll());){
-      if(news.type==='start')card=0
-      else if(news.type==='pass'){
-        sound.effect((bell,out)=>chime(bell,out,news.index,news.last))
-        ui.rumble?.(news.last?.55:.2,news.last?.85:.5,news.last?140:65)
-      }
-      else if(news.type==='finish')card=game.t+.2
-    }
-    // The card comes up as the finish is crossed, once its flash has cleared.
-    if(card&&!state.paused&&game.t>=card){
-      card=0
-      if(race.finished){
-        state.paused=true
-        stats?.idle()
-        panel.results(race.result)
-        sync()
-      }
-    }
     if(!n&&!refresh&&!resize)return
     if(resize)fit()
     refresh=false
     ui.sync({sound:sound.effects,music:sound.music,boundary:game.motor.action.boundary})
     const drawing=perf.now()
     game.render(n*beat,ui.hide)
-    today.show(race.ready&&!state.paused&&!ui.hide)
+    nav.update()
+    engine(car,state.paused)
     frame.render=perf.now()-drawing
     if(n){
       // The governor sees the wall time between drawn frames and how much
@@ -286,12 +251,14 @@ async function start(){
   const {asset}=await loading
   progress(.87);await later()
   mark=perf.now()
-  const game=play(ctx,asset)
   const props=await propsLoading
+  if(props)horizon(ctx,props)
+  const game=play(ctx,asset)
   if(props){
     neo(ctx,game,props)
-    wilds(ctx,game,props)
+    await Promise.all([wilds(ctx,game,props).ready,game.car.ready])
   }
+  ctx.plan=cityBlocks(ctx.shapes)
   ctx.shapes.length=0
   if(!proof)game.summit()
   ctx.prime()
@@ -347,20 +314,3 @@ start().catch(error=>{
   failed(String(error).includes('WebGL')?
     'This scene needs a browser with WebGL 2 enabled.':'The scene could not load.',error)
 })
-
-// The cue for a checkpoint: a bright bell, a step up a five-note scale each time,
-// and a rising chord at the last one. Played with the other sounds, through out.
-const step=index=>12*Math.floor(index/5)+[0,2,4,7,9][index%5]
-function chime(bell,out,index,last){
-  const at=bell.currentTime, root=293.66, loud=last ? .55 : 1
-  const notes=last ? [0,4,7,12].map((n,i)=>[root*2**((step(index)+n-12)/12),i*.07,.9]) : [[root*2**(step(index)/12),0,.5]]
-  for(const [pitch,delay,length] of notes) for(const [type,ratio,level] of [['triangle',1,.2],['sine',2,.09],['sine',3.01,.04]]){
-    const tone=bell.createOscillator(), gain=bell.createGain()
-    tone.type=type; tone.frequency.value=pitch*ratio
-    gain.gain.setValueAtTime(0,at+delay)
-    gain.gain.linearRampToValueAtTime(level*loud,at+delay+.006)
-    gain.gain.exponentialRampToValueAtTime(.0001,at+delay+length)
-    tone.connect(gain).connect(out)
-    tone.start(at+delay); tone.stop(at+delay+length+.05)
-  }
-}

@@ -1,9 +1,28 @@
 import * as T from 'three'
 
+// A noctule banking over the harbour. Draw half the sail and mirror the
+// ribs so its crimson light survives mip filtering through the cloud bank.
+function beacon(){
+  const canvas=document.createElement('canvas')
+  canvas.width=1024
+  canvas.height=512
+  const c=canvas.getContext('2d')
+  c.translate(512,256)
+  c.fillStyle='#fff'
+  c.shadowColor='#fff'
+  c.shadowBlur=19
+  const sail=new Path2D('M-2 156 L35 91 Q70 42 130 100 Q146 28 235 53 Q258 -14 343 7 L468 -162 L278 -119 L167 -65 L76 12 L43 4 L28 -75 L9 -35 L-2 -38Z')
+  for(const sign of [1,-1]){
+    c.setTransform(sign,0,0,1,512,256)
+    c.fill(sail)
+  }
+  return new T.CanvasTexture(canvas)
+}
+
 export function firmament(ctx,sky){
   const mat=new T.ShaderMaterial({
     name:'Hour of the swifts',
-    uniforms:{...ctx.u,night:ctx.u.dusk,dye:{value:sky},leeward:{value:ctx.art.east??sky}},
+    uniforms:{...ctx.u,night:ctx.u.dusk,dye:{value:sky},leeward:{value:ctx.art.east??sky},beacon:{value:beacon()}},
     vertexShader:`
       varying vec3 direction;
       void main(){
@@ -16,7 +35,7 @@ export function firmament(ctx,sky){
       }`,
     fragmentShader:`
       uniform float time,night,paint;
-      uniform sampler2D dye,leeward;
+      uniform sampler2D dye,leeward,beacon;
       uniform vec3 sun;
       varying vec3 direction;
       float skySeed(vec3 p) {
@@ -97,6 +116,14 @@ export function firmament(ctx,sky){
         evening=mix(evening,mix(vec3(.13,.01,.035),vec3(.85,.16,.3),glowUnder*(1.-lift*.6)),bank*.85);
         evening+=vec3(.22,.02,.07)*smoothstep(.3,.9,smog(dome*3.1))*(1.-h)*(1.-bank);
         if(night>.001)evening+=twilight(ray,height);
+        vec2 signalUV=vec2(arc-.274,height-.096);
+        float scatter=exp(-54.*dot(signalUV,signalUV));
+        float mask=texture2D(beacon,signalUV/vec2(.32,.16)+.5).a;
+        float cone=1.-smoothstep(.004,.012+.071*smoothstep(-.02,.13,height),
+          abs(signalUV.x+.40*signalUV.y));
+        float shaft=cone*smoothstep(-.01,.04,height)*(1.-smoothstep(.09,.13,height));
+        evening*=1.-.7*scatter;
+        evening+=vec3(1.,.009,.035)*(.13*scatter+(.43*shaft+2.2*mask)*(.65+.63*under-.37*bank));
 
         // A narrow peach wash still catches the underside of the cloud bank.
         float horizonLight=smoothstep(-.08,.038,height)*(1.-smoothstep(.066,.558,height));

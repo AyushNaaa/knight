@@ -50,7 +50,7 @@ vec3 rush(vec3 col,vec2 p,float z,float grain) {
   float cut=smoothstep(.71,.94,sin(.51*stroke+grain*.48));
   // No smear: the street stays drawn and its plates pull apart.
   vec3 smear=mix(.37*col+.21*tail+.26*halfTone+.16*tip,col,press.z);
-  vec3 offset=vec3(tip.r,halfTone.g,tail.b);
+  vec3 offset=vec3(max(tip.r,tail.r),halfTone.g*.92,halfTone.b*.92);
   float accent=speed.z*.334+.38*cut+.096+.08*press.z;
   vec3 paint=mix(smear,offset,accent);
   paint+=max(vec3(0.),tail-col)*cut*.48;
@@ -61,7 +61,7 @@ vec3 rush(vec3 col,vec2 p,float z,float grain) {
   vec3 light=clamp(max(max(halfTone,tail),grainCol)-.48,vec3(0.),vec3(.85));
   float thin=smoothstep(.68,.93,side)*.39+.09;
   paint=mix(paint,(tip+tail+halfTone+grainCol)*.25,.29*turn*(1.-press.z));
-  paint+=light*turn*thin*vec3(.97,.82,1.24);
+  paint+=light*turn*thin*vec3(1.5,.12,.19);
   return mix(col,paint,min(1.,weight*1.4)*(1.-actorMask)*(1.-beamMask));
 }
 
@@ -83,7 +83,7 @@ vec3 impressionInk(vec3 col,vec2 p,vec2 q,float dots,float grain){
   float near=area*a+.81*abs(a-b);
   float far=(area*.83*c+.89*abs(c-d));
   float opacity=echo.w*(1.-actorMask);
-  vec3 blue=vec3(.086,.811,1.083),red=vec3(1.16,.12,.226);
+  vec3 flare=vec3(1.83,.056,.092),red=vec3(.66,.004,.045);
   vec3 work=mix(col,red,clamp(far*opacity*.73,0.,.87));
-  return mix(work,blue,clamp(near*opacity,0.,.95));
+  return mix(work,flare,clamp(near*opacity,0.,.95));
 }

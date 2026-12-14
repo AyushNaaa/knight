@@ -16,81 +16,82 @@ const touch = (role, label) => `
 function markup() {
   return `
     <div class="play">
+      <div class="instruments">
+        <button data-do="map" aria-label="Open city map" aria-keyshortcuts="Tab"><canvas width="360" height="300"></canvas></button>
+        <div class="telemetry"><b></b><span></span></div>
+        <div class="reserve"><i></i></div>
+      </div>
+      <div class="readout"><b></b><span></span><small></small></div>
       <div class="cue">
         <div class="keys">
           <span>${key('WASD')} Move</span>
-          <span>${key('Shift')} Sprint</span>
-          <span>${key('E')} Hold to swing</span>
+          <span>${key('E')} Grapple</span>
           <span>${key('Space')} Jump</span>
           <span>${key('Q')} Dive</span>
           <span>${key('X')} Glide</span>
-          <span>${key('Z')} Jets</span>
-          <span>${key('Click')} <i>or drag</i> to look</span>
-          <span class="summit-key">${key('R')} Restart</span>
+          <span>${key('Z')} Jet</span>
+          <span>${key('B')} Car</span>
+          <span>${key('Tab')} Map</span>
           <span>${key('Esc')} Controls</span>
         </div>
-        <div class="thumbs">Hold ${icon('grip')} to swing<span> · Drag to aim</span> · ${icon('pause')} for Restart</div>
-        <div class="gamepad">
-          <span>${key('A')} Jump</span>
-          <span>${key('RT')} Hold to swing</span>
-          <span>${key('X')} Glide</span>
-          <span>${key('Y')} Jets</span>
-          <span>${key('Menu')} <i>Controls &amp;</i> Restart</span>
-        </div>
+        <div class="thumbs">Drag to look &middot; Tap pause for controls</div>
+        <div class="gamepad">RT grapple &middot; X glide &middot; Y jet &middot; R3 car &middot; Menu controls</div>
       </div>
       <div class="pad">
         <div class="stick" aria-hidden="true">${ring}<i></i></div>
-        ${touch('jump','Jump')}${touch('dive','Dive')}${touch('grip','Hold and drag to swing')}${touch('glide','Hold to glide')}${touch('jet','Fire the jets')}
+        ${touch('jump','Jump')}${touch('dive','Dive')}${touch('grip','Hold and drag to grapple')}${touch('glide','Hold to glide')}${touch('jet','Fire the jets')}${touch('car','Summon or exit car')}
       </div>
       <button class="pause" type="button" data-do="togglePause" aria-label="Pause and show controls"
               aria-keyshortcuts="P Escape" aria-haspopup="dialog">${ring}${icon('pause')}</button>
-      <button class="race-chip" type="button" data-do="reset" aria-label="Restart on the summit">${ring}${icon('flag')}</button>
       <output></output>
     </div>
     <dialog aria-labelledby="pause-title">
       <article>
         <header>
-          <h2 id="pause-title">Paused</h2>
+          <div><small>VANTA &nbsp; / &nbsp; 01</small><h2 id="pause-title">Paused</h2></div>
           ${config('resume','Resume','play','Esc')}
         </header>
         <div class="guide">
           <dl class="keys">
             ${control('Move / Jump',key('WASD')+' / '+key('Space'))}
             ${control('Walk / Sprint','Hold '+key('C')+' / '+key('Shift'))}
-            ${control('Swing / Dive','Hold '+key('E')+' / '+key('Q'))}
-            ${control('Zip / Corner',key('Space')+' in air / '+key('E')+' + '+key('A')+key('D'))}
+            ${control('Grapple / Dive','Hold '+key('E')+' / '+key('Q'))}
+            ${control('Pull / Corner',key('Space')+' in air / '+key('E')+' + '+key('A')+key('D'))}
             ${control('Glide / Jets','Hold '+key('X')+' / '+key('Z'))}
             ${control('Look','Click, drag or arrows')}
-            ${control('Face sphere',key('F'))}
+            ${control('Summon / Exit',key('B'))}
             ${control('Zoom','Scroll wheel')}
           </dl>
           <dl class="thumbs">
             ${control('Walk / Run','Push left stick farther')}
             ${control('Jump / Dive',icon('jump')+' / '+icon('dive'))}
-            ${control('Swing','Hold '+icon('grip')+' + drag to aim')}
-            ${control('Zip / Corner',icon('jump')+' in air / flick '+icon('grip'))}
+            ${control('Grapple','Hold '+icon('grip')+' + drag to aim')}
+            ${control('Pull / Corner',icon('jump')+' in air / flick '+icon('grip'))}
+            ${control('Glide / Jets','Hold '+icon('glide')+' / tap '+icon('jet'))}
             ${control('Look','Drag on the right')}
-            ${control('Face sphere','Tap the arrow')}
+            ${control('Summon / Exit',icon('car'))}
             ${control('Zoom','Pinch above the sticks')}
           </dl>
           <dl class="gamepad">
             ${control('Move / Run','Left stick / '+key('LT'))}
             ${control('Jump / Dive',key('A')+' / '+key('B'))}
-            ${control('Swing','Hold '+key('RT'))}
-            ${control('Zip / Corner',key('A')+' in air / '+key('RT')+' + stick')}
+            ${control('Grapple','Hold '+key('RT'))}
+            ${control('Pull / Corner',key('A')+' in air / '+key('RT')+' + stick')}
             ${control('Glide / Jets','Hold '+key('X')+' / '+key('Y'))}
             ${control('Look','Right stick')}
-            ${control('Face sphere','Click right stick')}
+            ${control('Summon / Exit','Click right stick')}
             ${control('Zoom',key('LB')+' / '+key('RB'))}
             ${control('Choose / Back','D-pad · '+key('A')+' / '+key('B'))}
           </dl>
-          <p>Move into walls to climb. Release on the upswing to soar.<br>Wings and jets: also the right and left mouse buttons once the mouse is captured.</p>
+          <p>Aim high to reel onto a roof. Hold glide as you arrive to vault past it. Dive to build speed, then look up to climb.</p>
+          <p class="keys">Click to capture the mouse. Right button glides, left fires a jet. Drive with WASD, brake with Space and eject with X + B.</p>
+          <p class="thumbs">Use the stick to drive. Hold jump to brake. Hold glide and tap car to eject. Tap the minimap to navigate.</p>
+          <p class="gamepad">Steer and drive with the left stick. Hold A to brake. Eject with X + R3.</p>
         </div>
         <div class="options">
-          ${config('board','Leaderboard','trophy','Tab')}
+          ${config('map','City map','map','Tab')}
           ${config('toggleEffects','Sound on','sound')}
           ${config('toggleMusic','Music on','music')}
-          ${config('toggleNight','Sunset','sun')}
           ${config('reset','Restart','reset','R')}
           ${config('quality','Auto graphics','gauge')}
           ${config('fullscreen','Fullscreen','full')}
@@ -98,7 +99,11 @@ function markup() {
         ${__SIGNUP__ ? '<div class="news"></div>' : ''}
         ${credit}
       </article>
-      <article class="race" tabindex="-1" hidden></article>
+      <article class="chart" hidden>
+        <header><div><small>VANTA &nbsp; / &nbsp; 02</small><h2 id="chart-title">City map</h2></div>${config('map','Back','exit','Tab')}</header>
+        <canvas width="1440" height="980" aria-label="City plan, north up. Select a destination to set a waypoint."></canvas>
+        <footer><div><span aria-live="polite"></span><div class="keys">Arrows cycle landmarks &middot; Delete clears pin</div><div class="gamepad">D-pad cycles landmarks &middot; X clears pin</div></div><button type="button" class="clear" hidden>Clear pin</button></footer>
+      </article>
     </dialog>`
 }
 
@@ -133,28 +138,19 @@ export function overlay(on, state, invoke) {
     option('fullscreen',active,active?'Windowed':'Fullscreen',active?'exit':'full')
   }
   const grade = get('[data-do="quality"] span')
-  const leaders = get('[data-do="board"]')
-  const pauseCard = get('article'), raceCard = get('article.race')
+  const pauseCard = get('article'), chart = get('article.chart')
   // Get Updates, under the options, in a build that has it. Once the
   // address is on the list it says so instead.
   const signup = __SIGNUP__ ? form('menu') : null
   if (signup) get('.news').append(signup.node)
-  let raceKeys = null
   full.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled)
-  // The leaderboard, when there is one, leads the options across the full
-  // width. Whichever option is left alone on a row below takes it too.
-  function arrange() {
-    leaders.hidden = !state.board
-    leaders.classList.add('wide')
-    const rest = [...get('.options').children].filter(b=>!b.hidden && b !== leaders)
-    rest.forEach((b,i)=>b.classList.toggle('wide',i === rest.length-1 && rest.length%2 === 1))
-  }
-  arrange()
-  // The dialog shows the pause card, or the race's results and leaderboard.
-  function view(name) {
-    raceCard.hidden = name !== 'race'
-    pauseCard.hidden = !raceCard.hidden
-    if (name === 'menu' && menu.open) leaders.focus()
+  const options = [...get('.options').children].filter(b=>!b.hidden)
+  if (options.length%2) options[0].classList.add('wide')
+  function view() {
+    chart.hidden = !state.map
+    pauseCard.hidden = !!state.map
+    menu.setAttribute('aria-labelledby',state.map?'chart-title':'pause-title')
+    if (menu.open) (state.map ? chart : pauseCard).querySelector('button').focus()
   }
   on(document,'fullscreenchange',showFull)
   on(document,'webkitfullscreenchange',showFull)
@@ -198,20 +194,18 @@ export function overlay(on, state, invoke) {
       cue.classList.remove('done')
     }
     hidden = state.hide
+    if (chart.hidden === state.map) view()
     if (menu.open !== state.paused) {
       if (state.paused) menu.showModal()
       else {
         menu.close()
         if (root.contains(document.activeElement)) document.activeElement.blur()
-        view('menu')
       }
     }
-    if (leaders.hidden === state.board) arrange()
     if (state.paused) signup?.paint()
-    const {sound,music,night} = state
+    const {sound,music} = state
     option('toggleEffects',sound,sound?'Sound on':'Sound off',sound?'sound':'muted')
     option('toggleMusic',music,music?'Music on':'Music off',music?'music':'quiet')
-    option('toggleNight',night,night?'Neon night':'Sunset',night?'moon':'sun')
     // Auto picks the level from frame times. High and Low hold it.
     grade.textContent = state.quality[0].toUpperCase()+state.quality.slice(1)+' graphics'
     if (fade && (state.boundary || state.paused || state.hide)) {
@@ -219,7 +213,7 @@ export function overlay(on, state, invoke) {
       fade = null
     }
     if (!fade) notice()
-    // M switches sound and music together.
+    // Announce changes made outside the pause menu.
     if (lastSound !== (sound || music)) {
       lastSound = sound || music
       if (!state.paused && !state.hide && !state.boundary) {
@@ -246,8 +240,8 @@ export function overlay(on, state, invoke) {
     if (mode === 'controller') activity(initial)
   }
   function navigate(step) {
-    if (!raceCard.hidden) return raceKeys?.(step)
-    const buttons = [...pauseCard.querySelectorAll('button:not([hidden])')].filter(b=>!b.closest('[hidden]'))
+    const panel = state.map ? chart : pauseCard
+    const buttons = [...panel.querySelectorAll('button:not([hidden])')].filter(b=>!b.closest('[hidden]'))
     const i = Math.max(0,buttons.indexOf(document.activeElement))
     if (!step) return buttons[i].click()
     if (Math.abs(step) === 1) {
@@ -289,7 +283,6 @@ export function overlay(on, state, invoke) {
     root.remove()
   }
   update()
-  return {pad, update, fullscreen, activity, stick, aim, press, navigate, unplug, dispose, view,
-    raceCard, set raceKeys(fn){raceKeys=fn},
+  return {pad, update, fullscreen, activity, stick, aim, press, navigate, unplug, dispose, root, chart,
     get device(){return mode==='controller'?'gamepad':mode==='touch'?'touch':'keyboard'}}
 }

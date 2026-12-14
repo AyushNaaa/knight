@@ -32,8 +32,14 @@ export function makeStage(canvas,{sky,art={},low=false,quality=createQuality({ti
   const u={time:prop(0),night:prop(0),sun:prop(new T.Vector3(.26,.225,-.94).normalize()),
     focus:prop(4.65),wind:prop(.55),lit:prop(1),paint:prop(1),sunRay:prop(new T.Vector3()),
     dusk:prop(0),vision:prop(0),weave:prop(swatches())}
+  // Individual instances share one draw. Reject those outside the camera
+  // before uploading their transforms, leaving a margin for animated parts.
+  const view=new T.Frustum(),clip=new T.Matrix4(),bound=new T.Sphere()
   const ctx={canvas,renderer,scene,camera,low,u,art,quality,shapes,ticks,
     tick(fn){ticks.push(fn)},
+    inView(center,radius){
+      return view.intersectsSphere(bound.set(center,radius))
+    },
     solid(x,y,z,w,h,d,{yaw=0,r=0,slope=0,tag='building',grip=true,roof=true,camera=true,player=true}={}){
       shapes.push({x,y,z,w,h,d,yaw,r,tag,grip,roof,camera,player,slope})
     },
@@ -141,6 +147,7 @@ export function makeStage(canvas,{sky,art={},low=false,quality=createQuality({ti
     renderer.info.reset()
     u.time.value=t
     camera.updateMatrixWorld()
+    view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
     u.sunRay.value.copy(u.sun.value).transformDirection(camera.matrixWorldInverse)
     const {frame}=perf
     let mark=perf.now()

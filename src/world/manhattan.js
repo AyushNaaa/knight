@@ -190,6 +190,6 @@ export function horizon(ctx,crossing=false){
 
 export function manhattan(ctx){
   const crossing=ctx.crossing===true
-  horizon(ctx,crossing)
+  if(!ctx.archipelago)horizon(ctx,crossing)
   if(crossing)island(ctx,harbor)
 }

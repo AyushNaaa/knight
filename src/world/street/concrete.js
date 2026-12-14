@@ -879,7 +879,7 @@ function devices(b,{site,plaza,motif}) {
 const lampStart=-410,lampStep=28
 // Measured landing widths, in shore order. Keep the mouths clear all
 // the way from the water's edge to the two-way path.
-const landings=[[-676,-638],[-375,-281],[-34,4],[184,220],[502,558],[746,774]]
+const landings=[[-776,-758],[-676,-638],[-375,-281],[-34,4],[184,220],[502,558],[746,774]]
 const ladders=[-871,-757,-561,-422,-204,-111,59,141,299,415,614,831,922]
 const gaps=[...landings,...ladders.map(x=>[x-.71,x+.71])].sort((a,b)=>a[0]-b[0])
 const quaySeats={'-342':-388,'-319':-261,'-301':-253,'-31':-42.5,4:13.5,201:227,528:564}
@@ -1310,6 +1310,7 @@ function esplanade(ctx,map,{left,right,avenues}){
   }
   // Guard the brick walk from turning vehicles, keeping each cut clear.
   for(const center of avenues) {
+    if(ctx.archipelago && center===-767)continue
     for(const offset of [-8,-3,3,8]) {
       const x=center+offset
       b.rod([x,0,-127.33],[x,.67,-127.33],.146,blue,6,.117,false)

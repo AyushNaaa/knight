@@ -4,12 +4,13 @@ import { gamepad } from './input/gamepad.js'
 
 const shortcuts = {
   KeyP:'togglePause', Escape:'togglePause', Slash:'togglePause',
-  KeyR:'reset', KeyV:'reset', KeyF:'face', KeyT:'face', KeyH:'hide'
+  KeyR:'reset', KeyV:'reset', KeyH:'hide'
 }
+const menuSteps = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-2, ArrowDown:2}
 const actions = {
   KeyE:'grip', Space:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive',
   // The suit's own gear, on keys swing leaves free: wings and jets.
-  KeyX:'glide', KeyZ:'jet'
+  KeyX:'glide', KeyZ:'jet', KeyB:'car'
 }
 const directions = new Set([
   'KeyW','KeyA','KeyS','KeyD','KeyC','ShiftLeft','ShiftRight',
@@ -46,14 +47,14 @@ export function controls(canvas, config) {
     target.addEventListener(type, fn, { signal:abort.signal, ...options })
   }
   const state = { paused:false, sound:false, music:false, night:false, hide:false, boundary:false, summit:false,
-    board:false, quality:'auto' }
+    map:false, quality:'auto' }
   // The saved settings, so the first frame does not announce them.
   state.sound = !!config.sound?.effects
   state.music = !!config.sound?.music
   const keys = new Set()
-  const jump = button(), grip = button(), dive = button(), glide = button(), jet = button()
+  const jump = button(), grip = button(), dive = button(), glide = button(), jet = button(), car = button()
   let gripWins = false
-  const held = {jump, grip, dive, glide, jet}
+  const held = {jump, grip, dive, glide, jet, car}
   const ui = overlay(on, state, invoke)
   const pointer = pointers(on, canvas, state, held, ui, invoke)
   const pad = gamepad(on, state, held, ui, invoke)
@@ -76,17 +77,27 @@ export function controls(canvas, config) {
       return
     }
     const typing = e.isComposing || e.target.isContentEditable || e.target.matches?.('textarea, input, select')
-    // Tab opens and closes the leaderboard. Shift+Tab, and Tab in a text
+    // Tab opens and closes the city map. Shift+Tab, and Tab in a text
     // field, still move focus.
     if (code === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !typing) {
       e.preventDefault()
       reset()
-      if (!e.repeat) invoke('leaderboard')
+      if (!e.repeat) invoke('map')
       return
     }
     // OS shortcuts can swallow keyup, particularly on macOS.
     if (code === 'Tab' || e.metaKey || e.altKey) return reset()
     if (e.defaultPrevented || typing) return
+    if (state.paused && !e.ctrlKey && !e.shiftKey) {
+      const step = menuSteps[code]
+      if (step || state.map && code === 'Delete') {
+        e.preventDefault()
+        ui.activity('keys')
+        if (state.map) ui.waypoint(Math.sign(step ?? 0))
+        else ui.navigate(step)
+        return
+      }
+    }
     const command = shortcuts[code]
     if (e.ctrlKey && !code.startsWith('Control') && command) return
     if (code === 'Space' && e.target.matches?.('button')) return
@@ -112,6 +123,7 @@ export function controls(canvas, config) {
     dive.reset()
     glide.reset()
     jet.reset()
+    car.reset()
     gripWins = false
     pointer.reset()
     pad.reset()
@@ -142,7 +154,7 @@ export function controls(canvas, config) {
     const x = steering ? right - left : pointer.x + pad.x
     const y = steering ? forward - back : pointer.y + pad.y
     const length = Math.max(1, Math.hypot(x,y))
-    const jumped = jump.value, gripped = grip.value, diving = dive.value, jetted = jet.value
+    const jumped = jump.value, gripped = grip.value, diving = dive.value, jetted = jet.value, driving = car.value
     const swing = grip.tick(), plunge = dive.tick(), gliding = glide.tick(), jetting = jet.tick()
     // Overlap is normal when exchanging Q for E at the bottom of a
     // dive. Honour the new press before the previous finger lifts.
@@ -155,7 +167,7 @@ export function controls(canvas, config) {
       jump:jump.tick(), jumpDown:jump.value && !jumped,
       grip:swing, gripDown:swing && !gripped, gripUp:!swing && gripped,
       dive:plunge && !(swing && gripWins),
-      glide:gliding, jetDown:jetting && !jetted,
+      glide:gliding, jetDown:jetting && !jetted, carDown:car.tick() && !driving,
       // The swing button thrown sideways: -1 left, 1 right.
       whip:pointer.whip,
       // A thumb on the swing button aims the swing with the view.

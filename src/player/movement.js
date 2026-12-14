@@ -1290,7 +1290,7 @@ export function movement({table,root,uniforms,feet,eyes}) {
       }
     }
     if(inAir) fly(t,dt,travelSpeed,begin||!airborne,action)
-    feet.act=stunt || (skid>.3 ? 'skid' : inAir ? fly.turn || action.move || null : null)
+    feet.act=stunt || (skid>.3 ? 'skid' : inAir ? action.move || null : null)
     if(blend && !blend(t)) blend=null
     if(hop && (!inAir || !hop(root,joints.hip.b.position,dt,next)))hop=null
     airborne=inAir

@@ -76,9 +76,10 @@ export function edges(ctx,make) {
   // The curb of the coping is exactly one body radius beyond the soft
   // travel limit. At full stride the player reaches the visible parapet.
   wall(ctx,make,-929.65,-678,594.65,Math.PI/2,6)
-  wall(ctx,make,953.65,-1272.65,594.65,-Math.PI/2,6)
+  wall(ctx,make,953.65,-1272.65,273.65,-Math.PI/2,3)
   wall(ctx,make,-929.35,-1272.65,1882.7,0,20)
   for(const x of [-929.65,953.65])for(const z of [-678,-1272.65]){
+    if(x>0&&z===-678)continue
     const p=make(x-.35,z-.35,.7,.7)
     const base=z===-678?WALK:-19.2
     p.solid(.35,base+.776,.35,.648,1.552,.648,{tag:'rail',grip:false})

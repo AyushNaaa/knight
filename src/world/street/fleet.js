@@ -6,7 +6,7 @@ import {
 import { Batch, rng } from '../batch.js'
 import { motor, motorBend, motorPaint, motorShapes } from './motors.js'
 import { haul, haulBend, haulPaint, haulColors } from './haul.js'
-import { annex, avenue, grid, halfRoad, asphalt } from './map.js'
+import { annex, avenue, grid, halfRoad, asphalt, streetAt } from './map.js'
 import { nearby } from './nearby.js'
 import { roadSpray } from './spray.js'
 
@@ -170,6 +170,37 @@ function uptown(x,d,lane,crossings) {
 
 // With one queue assigned to each block there is no need to step a
 // simulation. The same timestamp always gives the same poses, even on seek.
+// The foundry avenues turn back at both waterfronts. Mirror the north
+// bend at the south end so the last arc leads directly into the first.
+function kilnLoop(k,lastRow) {
+  const x=avenue(k), end=streetAt(lastRow), start=k<16?35:-120
+  const lane=1.58,r=12-lane, bend=Math.PI*r/2, half=end-start-24+2*bend+58
+  const zs=Array.from({length:lastRow-(k<16?1:-1)},(_,i)=>streetAt(lastRow-1-i))
+  const stops=[]
+  for(let j=0;j<2;j++){
+    const origin=j*half
+    stops.push([origin,0])
+    for(const z of (j?[...zs].reverse():zs)){
+      const dist=(j?z-start:end-z)-24
+      if(dist>28)stops.push([origin+dist,phase(x+j*82,z,true)])
+    }
+  }
+  stops.push([2*half,0])
+  const corner=uptown(x,1,lane,[start,end])
+  return {stops,lane,center:x+41,turn:-1,near:false,
+    at(out,i,p){
+      const d=mod(p+2*half,2*half),reverse=d>=half
+      corner.at(out,i,(reverse?d-half:d)-(end-start-24))
+      out[i+1]+=start+120
+      if(reverse){
+        out[i]=2*x+82-out[i]
+        out[i+1]=start+end-out[i+1]
+        out[i+2]*=-1
+        out[i+3]*=-1
+      }
+    }}
+}
+
 export function traffic(borough=false) {
   const {avenues,crossings}=grid(borough)
   const r=rng(72641), paths=[], cars=[]
@@ -257,6 +288,10 @@ export function traffic(borough=false) {
   if(south) for (const d of [-1,1]) for (const z of south.crossings) {
     const path=sideStreet(z,d,south.avenues)
     service(path,false,0,0,false,true)
+    inland.push(outer.pop())
+  }
+  if(borough)for(let k=14;k<=26;k+=2){
+    service(kilnLoop(k,k===26||k===14?18:19),false,0,0,true,true)
     inland.push(outer.pop())
   }
   for(const pass of inland) route(...pass)

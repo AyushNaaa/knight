@@ -53,7 +53,7 @@ function assemble(asset, uniforms) {
     const elbow = new T.Vector3().setFromMatrixPosition(bind[index['lowerarm'+key]])
     const along = wrist.clone().sub(elbow).normalize()
     const out = new T.Vector3(side*.7,.7,0).normalize()
-    const point = wrist.clone().addScaledVector(along,-.03).addScaledVector(out,.028).addScaledVector(new T.Vector3(0,0,1),.012)
+    const point = wrist.clone().addScaledVector(along,-.004).addScaledVector(out,.059).addScaledVector(new T.Vector3(0,0,1),.012)
     const bone = bones[index['lowerarm'+key]]
     return [{point:point.applyMatrix4(inverses[index['lowerarm'+key]]), bone, weight:1}]
   })

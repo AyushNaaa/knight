@@ -85,7 +85,7 @@ vec3 scan(vec2 p, float z) {
   float keep=step(.5,center.a);
   l.rgb=mix(l.rgb,c,max(beamMask,keep*(1.-step(.5,l.a))));
   r.rgb=mix(r.rgb,c,max(beamMask,keep*(1.-step(.5,r.a))));
-  vec3 printed=mix(c,vec3(l.r,.64*c.g+.18*(l.g+r.g),r.b),.76);
+  vec3 printed=mix(c,vec3(max(l.r,r.r),c.gb),.76);
   // However much light a shaft adds it stays its own colour, never
   // burnt out to white: the brightest plate is held and the others follow.
   if(beamMask>.001)printed*=1./max(1.,mix(1.,max(max(printed.r,printed.g),printed.b)*.88,beamMask));
@@ -112,7 +112,7 @@ vec3 flourishes(vec3 col,vec2 p,float grain){
     float blue=1.-smoothstep(pen,pen*1.8,abs(r-star+.0052));
     float flecks=step(.58,jag)*(1.-smoothstep(.1,.22,1.-tip))*step(star*1.25,r)*step(r,star*(1.5+.6*jag));
     col=mix(col,vec3(1.25,.16,.42),.8*red*fade*open);
-    col=mix(col,vec3(.1,.86,1.2),.8*blue*fade*open);
+    col=mix(col,vec3(1.8,.03,.08),.8*blue*fade*open);
     col=mix(col,vec3(1.5,1.42,1.2),max(line,flecks)*fade*open);
   }
   if(dash.w>.001){
@@ -132,7 +132,7 @@ vec3 flourishes(vec3 col,vec2 p,float grain){
     float width=(.0011+.003*g)*body;
     float line=step(.58,hash(vec2(bunch,frame)))*step(.22,h)*step(0.,along)*step(along,1.)*
       (1.-smoothstep(width,width+.0014,across*r*(6.2832/72.)));
-    vec3 tint=c<.34?vec3(1.42,1.3,1.08):c<.6?vec3(.3,1.08,1.45):c<.84?vec3(1.45,.28,.6):vec3(.07,.04,.2);
+    vec3 tint=c<.34?vec3(1.42,1.3,1.08):c<.6?vec3(1.7,.03,.08):c<.84?vec3(.96,.02,.1):vec3(.07,.04,.2);
     float clear=smoothstep(.2,.36,length((p-.5)*vec2(aspect,1.)));
     col=mix(col,tint,.82*line*min(1.,dash.w)*open*clear);
   }

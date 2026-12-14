@@ -1,9 +1,9 @@
 """Build the VANTA hero: a sculpted suit, rigged for swing's animation code.
 
-The body is a signed-distance sculpt: muscle masses, a cowl with long ears,
-forearm fins, an integrated belt and thruster soles, blended with smooth
-unions. It is polygonized with marching cubes, then Blender decimates it and
-weights it to a skeleton whose bone names and bind pose follow the rig that
+The underlayer is a signed-distance sculpt. It is polygonized with marching
+cubes, then Blender decimates it and weights it. Flight plates, visor, boot
+motors and wrist reels are built separately in flightkit.py, with rigid
+attachments to the same skeleton. The bone names and bind pose follow the rig that
 swing's procedural animation expects: an A-pose with the arms 45 degrees
 below horizontal, feet on the floor, facing +Z.
 
@@ -23,9 +23,10 @@ import numpy as np
 from skimage.measure import marching_cubes
 
 import bpy
+from flightkit import pilot_armor, grapple
 
 VOXEL = .003
-TARGET_FACES = 92000
+TARGET_FACES = 82000
 C45 = math.cos(math.radians(45))
 FORWARD = np.array((0., 0., 1.))
 
@@ -157,7 +158,7 @@ def round_cone(p, a, b, r1, r2, squash=None):
     b = np.asarray(b, float)
     q = p - a
     if squash is not None:
-        # Scale one axis about the cone's own axis, for flat shapes like ears.
+        # Scale one axis about the cone's own axis.
         axis, factor = squash
         along = q @ axis
         q = q + np.outer(along, axis)*(1/factor - 1)
@@ -195,7 +196,7 @@ def basis_from(x, y_hint):
     return np.column_stack((x, y, np.cross(x, y)))
 
 
-PARTS = ('suit', 'mask', 'glove', 'boot', 'belt', 'sole', 'fin', 'ear')
+PARTS = ('suit', 'mask', 'glove', 'boot', 'belt', 'sole')
 PRIMS = []
 
 
@@ -292,23 +293,11 @@ def sculpt(arms):
         for y in (1.105, 1.162, 1.218):
             add('ellipsoid', .02, 'suit', (s*.03, y, .08), (.03, .03, .014))
     add('ellipsoid', .025, 'suit', (0, 1.335, .1), (.01, .06, .012), op='subtract')
-    # Neck and cowl: a smooth skull, angled brow, cheek planes and a firm jaw.
+    # Flexible flight hood beneath the rigid helmet.
     add('cone', .03, 'mask', (0, 1.43, -.02), (0, 1.62, -.01), .06, .05)
-    add('ellipsoid', .02, 'mask', (0, 1.705, -.016), (.08, .1, .097))
-    add('ellipsoid', .03, 'mask', (0, 1.655, .022), (.062, .07, .07))
-    add('ellipsoid', .02, 'mask', (0, 1.578, .068), (.026, .022, .022))
-    add('ellipsoid', .015, 'mask', (0, 1.67, .088), (.011, .03, .012))
-    for s in (1, -1):
-        add('cone', .022, 'mask', (s*.048, 1.63, -.004), (s*.02, 1.582, .062), .022, .018)
-        add('ellipsoid', .02, 'mask', (s*.048, 1.668, .058), (.022, .016, .026))
-        add('ellipsoid', .02, 'mask', (s*.028, 1.704, .07), (.03, .012, .014), basis=rot_z(s*10))
-        add('cone', .022, 'ear', (s*.052, 1.762, -.014), (s*.083, 1.935, -.032), .032, .003,
-            squash=(np.array((0, 0, 1.)), .5))
-        # Eye lenses sit a few millimetres into the mask, slanting up and out.
-        add('ellipsoid', .006, 'mask', (s*.032, 1.686, .086), (.026, .0105, .02),
-            basis=rot_z(s*16), op='subtract')
-    add('cone', .003, 'mask', (-.02, 1.6, .082), (.02, 1.6, .082), .0026, .0026, op='subtract')
-    # Arms, gloves and forearm fins.
+    add('ellipsoid', .022, 'mask', (0, 1.696, -.015), (.077, .099, .09))
+    add('ellipsoid', .024, 'mask', (0, 1.65, .02), (.064, .078, .067))
+    # Arms and gloves.
     for s, a in arms.items():
         U, E, H, d, n = a['U'], a['E'], a['H'], a['d'], a['n']
         along = basis_from(d, n)
@@ -320,11 +309,6 @@ def sculpt(arms):
         add('cone', .025, 'glove', E, H, .043, .029)
         add('ellipsoid', .03, 'glove', E + d*.075, (.085, .042, .04), basis=along)
         add('cone', .01, 'glove', E + d*.16, H - d*.004, .0345, .0322)
-        out = unit(-FORWARD*.62 - n*.78)
-        for i, t in enumerate((.085, .135, .185)):
-            base = E + d*t + out*.024
-            tip = base + out*(.036 - .006*i) - d*.034
-            add('cone', .005, 'fin', base, tip, .0085, .0012)
         add('ellipsoid', .015, 'glove', H, (.03, .026, .03))
         add('box', .015, 'glove', H + d*.05 + n*.004, (.046, .015, .041),
             basis_from(d, n), .011)
@@ -537,16 +521,25 @@ def quaternion(m):
     return (q/np.linalg.norm(q)).tolist()
 
 
-def export(path, mesh, joints, weights):
+def export(path, mesh, joints, weights, arms):
     data = mesh.data
     data.calc_loop_triangles()
-    count = len(data.vertices)
     points = np.array([from_blender(v.co) for v in data.vertices], np.float32)
     normals = np.array([from_blender(v.normal) for v in data.vertices], np.float32)
     tris = np.array([t.vertices[:] for t in data.loop_triangles], np.uint32).ravel()
     part = part_of(points.astype(float)).astype(np.float32)
     glb = GLB()
     names = list(JOINTS)
+    armor = pilot_armor(arms).geometry()
+    tris = np.concatenate((tris, armor.indices + len(points)))
+    points = np.vstack((points, armor.points))
+    normals = np.vstack((normals, armor.normals))
+    part = np.concatenate((part, armor.parts))
+    rigid = np.zeros((len(armor.points), 4), int)
+    rigid[:, 0] = [names.index(bone) for bone in armor.bones]
+    joints = np.vstack((joints, rigid))
+    weights = np.vstack((weights, np.tile([1, 0, 0, 0], (len(rigid), 1))))
+    count = len(points)
     attributes = dict(POSITION=glb.array(points, 'VEC3', bounds=True),
                       NORMAL=glb.array(normals, 'VEC3'),
                       JOINTS_0=glb.array(joints, 'VEC4', '<u2'),
@@ -574,6 +567,19 @@ def export(path, mesh, joints, weights):
     print('hero', count, 'vertices', len(tris)//3, 'triangles', len(glb.blob)//1024, 'KiB', flush=True)
 
 
+def export_grapple(path):
+    model = grapple().geometry()
+    glb = GLB()
+    glb.data.update(scenes=[dict(nodes=[0])], nodes=[dict(name='Clutch', mesh=0)])
+    attributes = dict(POSITION=glb.array(model.points, 'VEC3', bounds=True),
+                      NORMAL=glb.array(model.normals, 'VEC3'),
+                      _PART=glb.array(model.parts, 'SCALAR'))
+    index = glb.array(model.indices, 'SCALAR', '<u2')
+    glb.data['meshes'].append(dict(primitives=[dict(attributes=attributes, indices=index)]))
+    glb.write(path)
+    print('grapple', len(model.points), 'vertices', len(model.indices)//3, 'triangles', flush=True)
+
+
 def main(out):
     started = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -594,7 +600,8 @@ def main(out):
     arm = build_armature()
     joints, weights = weigh(mesh, arm)
     out.parent.mkdir(parents=True, exist_ok=True)
-    export(out, mesh, joints, weights)
+    export(out, mesh, joints, weights, arms)
+    export_grapple(out.with_name('grapple.glb'))
     print('done', round(time.time() - started, 1), 's', flush=True)
 
 

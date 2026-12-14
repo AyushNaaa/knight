@@ -170,7 +170,7 @@ export function promenade(make){
   const trees=wharfTrees().filter(a=>a[1]<-662)
   const spaces=[
     ...piers.map(([x,w])=>[x-w/2-.76,x+w/2+.76]),
-    ...stairs.map(x=>[x-3.8,x+3.8]),[367,467]
+    ...stairs.map(x=>[x-3.8,x+3.8]),[-777,-757],[367,467]
   ].sort((a,b)=>a[0]-b[0])
   for(let x=-908;x<972;x+=80){
     const p=new Site(make(x-40,-678,80,16),40,-19.05,16)
@@ -194,6 +194,6 @@ export function promenade(make){
       entrance(p.at(u-x-w*.5+1.19,0,-1.67,Math.PI),n,c)
       if([4,11,19,25,33,40].includes(n))compass(p.at(u-x,0,-8.464),n)
     }
-    for(const u of [-929.65,953.65])if(owns(u))gate(p.at(u-x,0,-8,Math.PI/2))
+    if(owns(-929.65))gate(p.at(-929.65-x,0,-8,Math.PI/2))
   }
 }

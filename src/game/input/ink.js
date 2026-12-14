@@ -1,5 +1,7 @@
 // Separate pen shapes for the solid marks and the lighter, broken outlines.
 const marks = {
+  car: '<path d="M2 12 5 6h14l3 6v7h-3v-2H5v2H2zm3-1h14l-1.6-3H6.6zM4 13v2h4l-1-2zm16 0h-3l-1 2h4z" fill-rule="evenodd"/>',
+  map: '<path class="line" d="M2 6 9 3l6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/>',
   gauge: '<path d="M2 17A10 10 0 0 1 22 16.4l-3.2.2A6.9 6.9 0 0 0 5.1 17zm8.6-.2 6-8.3-3 9.3a1.8 1.8 0 0 1-3-1Z"/>',
   grip: '<path d="M1 7C2 25 15 24 19 7 14 19 5 23 1 7ZM21 0c-.5 3.7-1 4-5 5 3.6.3 4.1.5 4.3 4.6.9-3.8 1.6-4 4.7-4.7-3-.4-3.8-1.1-4-4.9ZM2 13q4 14 14 5Q6 29 2 13Z"/>',
   jump: '<path d="m3 13 8.7-11.5 9.1 11.2-8.6-6.2zM10.8 9l2.7.1-1.3 13-.9-9.3zm-4.1 4.2 1.3-1.4.2 6.4zm9.5-1.6 1.4 1.7-1.8 6.1z"/>',
@@ -20,7 +22,7 @@ const marks = {
   trophy: '<path d="M6 2.6 18.3 2l-.6 5.2c3.9-1.7 4.8 2.9-.9 5.3-1 1.6-2.2 2.7-3.6 3.2l.3 2.8 3.3.4.3 2.6-10.5.3.2-2.8 3.5-.4.1-2.8C8.9 15.1 7.7 14 6.8 12.3 1.3 10.1 1.9 5.3 5.8 7.2zm-.1 6.7C4.6 8.3 4 9.2 6 10.4zm12 .2-.1 1.2c1.8-1.1 1.5-2.1.1-1.2z"/>',
   flag: '<path d="M4 2 2.4 22H5L6.2 3.5c6-3.4 7 4 16 .5l-.8 10.4c-6.1 3.3-9.6-4-15.6-.9z"/><path fill="var(--ink)" d="m7 5 4 .2-.5 4-4-.2zm3.6 4.2 4 1-.4 3-4-1zm4.2-3 4 1-.3 3.4-4-.5z"/>'
 }
-// The author's line at the foot of the pause menu and the race card.
+// The author's line at the foot of the pause menu.
 export const credit = '<small class="credit">VANTA · built on <a href="https://github.com/earthtojake/swing" target="_blank" rel="noopener">swing</a> by @earthtojake</small>'
 
 export const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24">'+marks[name]+'</svg>'

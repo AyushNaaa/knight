@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="/src/screen.css">
 </head>
 <body>
-<canvas id="scene" aria-label="Move with WASD, hold Shift to sprint, press Space to jump, hold E to swing, hold X to glide, press Z for the jets, and press Escape for all controls."></canvas>
+<canvas id="scene" aria-label="Move with WASD, hold Shift to sprint, press Space to jump, press E to grapple, hold X to glide, press Z for the jets, B for the car, Tab for the map and Escape for controls."></canvas>
 <div id="dawn">
   <svg viewBox="0 0 256 112" id="dawn-progress" role="progressbar" aria-label="Loading the city"
        aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -37,6 +37,7 @@
     <path class="progress" fill="#ff3352" d="M23 81l170-1 43 2-57 1 12 1-168-1z"/>
   </svg>
   <div id="dawn-title">VANTA<span>Neo City</span></div>
+  <div id="dawn-phase">Connecting to the city</div>
   <div id="dawn-message" role="status"></div>
   <button type="button" hidden>Try again</button>
   <noscript>Enable JavaScript to play.</noscript>

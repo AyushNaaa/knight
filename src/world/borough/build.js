@@ -1,3 +1,4 @@
+import {foundries} from './kiln.js'
 import {Box3} from 'three'
 import {Batch} from '../batch.js'
 import {Block,district,emit,expose} from './plan.js'
@@ -40,6 +41,7 @@ function structures(p,walls,decks,wall,coarse) {
 }
 
 function* parcels(ctx,program,materials) {
+  if(ctx.archipelago && program.slip) yield* foundries(ctx)
   for (let n=-1;n<=16;n++) for (let k=-11;k<=11;k++) {
     const name=district(k,n)
     if (!name || !program[name]) continue

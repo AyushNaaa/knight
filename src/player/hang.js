@@ -22,21 +22,16 @@ const shapes=[
   // Float. Leaning back on the air, one leg long and the other knee up and
   // out, the old hand high on the diagonal and the other low.
   [[[-9,-14,8,14,10,-17],[22,14,10,24,17,4],[80,30,40,96,7,-6],
-     [30,128,5,13,.04,13,-19],[-30,38,3,17,.06,9,-15]],
+     [30,74,5,22,.34,13,-19],[-30,38,3,17,.06,9,-15]],
    [[6,-8,6,12,7,2],[20,13,8,36,22,4],[60,24,24,84,10,-6],
-     [16,92,7,19,.07,12,-15],[-23,44,5,21,.09,9,-13]]],
-  // Star. A cartwheel of limbs, cocked over toward the old hand.
-  [[[4,23,-9,-4,13,-6],[-9,44,8,12,27,6],[21,48,12,31,19,-7],
-     [38,112,3,9,.02,18,-12],[-17,96,3,12,.03,12,-15]],
-   [[14,12,-5,4,8,6],[-11,21,7,36,26,5],[42,22,12,72,13,-6],
-     [22,81,6,18,.05,15,-13],[-24,74,4,19,.07,10,-13]]]
+     [16,61,7,25,.37,12,-15],[-23,44,5,21,.09,9,-13]]],
+  // Brace. Lean into the turn, with elbows pulled under the shoulders.
+  [[[4,23,-9,-4,13,-6],[-9,12,8,23,27,6],[21,18,12,41,19,-7],
+     [38,36,3,41,.52,18,-12],[-17,41,3,27,.33,12,-15]],
+   [[14,12,-5,4,8,6],[-11,11,7,36,26,5],[32,12,12,53,13,-6],
+     [22,44,6,34,.45,15,-13],[-24,38,4,31,.27,10,-13]]]
 ]
 export const hangShapes=shapes.length
-
-// A turn about the spine keeps the limbs close to the axis. The pencil is
-// upright for a twist and laid along the course for a roll.
-const spinShape=[[5,9,6,7,-8,-4],[-7,5,3,13,38,3],[47,9,6,96,27,-4],
-  [41,13,43,116,.52,9,4],[36,16,38,109,.47,12,6]]
 
 export function hang({spine,pelvis,leg,arm,pitch,yaw,roll}) {
   const pose=shapes[0][0].map(row=>row.slice())
@@ -115,28 +110,5 @@ export function hang({spine,pelvis,leg,arm,pitch,yaw,roll}) {
     return face
   }
 
-  // Draw the limbs in for the fast part of a turn and let them out again
-  // into the shape that follows.
-  function spin(beat,bank,level) {
-    const h=beat.hand
-    const [t,a,b,l,r]=spinShape
-    // A roll keeps the line of the release: laid back, shoes first.
-    const lean=mix(t[0],-63,level)
-    const base=roll(h*t[1]-14*bank).multiply(pitch(lean))
-    pelvis.set(0,.93,-.03-.06*level)
-    spine(base.clone().multiply(yaw(h*t[2])),base.clone().multiply(pitch(t[3])).multiply(yaw(h*t[4])),
-      roll(-9*bank).multiply(pitch(mix(t[5],-38,level))))
-    leg(h,base,...a)
-    leg(-h,base,mix(b[0],8,level),b[1],b[2],mix(b[3],29,level),b[4],b[5])
-    // One fist leads a roll. Both elbows fold across the ribs in a twist.
-    arm(h,mix(l[0],158,level),mix(l[1],12,level),mix(l[2],17,level),mix(l[3],14,level),l[4],l[5],l[6])
-    arm(-h,...r)
-    face.aimX=.3*bank
-    face.aimY=.1
-    face.furrow=-.4
-    face.drag=.6*h
-    face.jolt=.2
-    return face
-  }
-  return {weight,draw,spin}
+  return {weight,draw}
 }
