@@ -6,14 +6,9 @@ import * as T from 'three'
 export function suit(uniforms) {
   const defines = {}
   if(uniforms.lightCount) defines.CITY_LIGHTS=1
-  if(uniforms.solar_low?.value) defines.SINGLE_SAMPLE=1
   return new T.ShaderMaterial({
     name:'Suit', uniforms, defines,
-    vertexShader:vertex,
-    // The city is always at night, where the suit takes no sun shadow:
-    // skip the shadow samplers and their lookups entirely.
-    fragmentShader:fragment.replace('/* key shadow */',
-      'float sunlit(vec3 p,vec3 n,out float sky) {sky=1.;return 1.;}')
+    vertexShader:vertex,fragmentShader:fragment
   })
 }
 
@@ -56,7 +51,6 @@ uniform vec2 damp;
 uniform int lightCount;
 uniform vec4 lantern[6], flare[6];
 #endif
-/* key shadow */
 float sat(float a){return clamp(a,0.,1.);}
 float ss(float a,float b,float v){
   float w=sat((v-a)/(b-a));
@@ -107,9 +101,7 @@ void main(){
   float edge=1.-ndv;
   float diffuse=dot(sun,N);
   float sky=ss(-.6,.9,N.y);
-  float visibility=1.;
-  float shadow=night<.999?sunlit(worldPoint,N,visibility):1.;
-  float hot=lit*mix(shadow,1.,.35*night);
+  float hot=lit;
 
   // Brush tooth in bind space keeps the paint still on the moving suit.
   vec2 paper=vec2(rest.x+.59*rest.z,rest.y-.43*rest.z)*1000.;
@@ -136,6 +128,12 @@ void main(){
   c+=mix(indigo,vec3(.62,.16,.32),ss(.3,.88,keySide))*(rim*(.26+.23*top)+.27*strip);
   c+=vec3(.76,.82,1.)*strip*.31;
   c+=red*rim*ss(-.16,-.63,N.y)*.18;
+  // Soft light from the upper sky rolls across the shoulder blades even
+  // with the moon behind the pilot. Keep downward folds and seams black.
+  vec3 reflected=reflect(-V,N);
+  float skylight=ss(-.22,.89,reflected.y);
+  float loft=sat(dot(N,vec3(-.54,.77,.33)));
+  c+=vec3(.098,.112,.16)*(.42*skylight+.64*loft*loft)*(.6+.4*ndv);
   if(kind==FIN)c+=indigo*.18*ss(.93,.99,spec);
 
   #ifdef CITY_LIGHTS

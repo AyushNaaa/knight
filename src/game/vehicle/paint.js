@@ -21,6 +21,10 @@ void main(){
 // The fine windows and film grain are filtered as the vehicle recedes.
 const fragmentShader = /* glsl */ `
 uniform vec3 sun;
+#ifdef CITY_LIGHTS
+uniform int lightCount;
+uniform vec4 lantern[6], flare[6];
+#endif
 uniform float night,braking,pulse,rain,time,wheelAngle;
 varying vec3 P,N,local;
 varying float part;
@@ -115,6 +119,20 @@ void main(){
      +highlight*vec3(3.96,3.64,3.87)+line*vec3(3.,.14,.29));
   color+=fresnel*mix(vec3(.126,.208,.375),vec3(.63,.038,.109),smoothstep(-.9,.9,r.x))*
         min(1.,sheen*6.);
+  #ifdef CITY_LIGHTS
+  // Reflect the same finite lights as the road. The broader lobe on
+  // carbon and rubber keeps the wheels distinct from the clearcoat.
+  for(int i=0;i<6;i++){
+    if(i>=lightCount)break;
+    vec3 delta=lantern[i].xyz-P;
+    float d2=dot(delta,delta);
+    float range=max(0.,1.-d2*lantern[i].w);
+    vec3 l=delta*inversesqrt(d2+.001);
+    float catchlight=pow(max(dot(r,l),0.),k==4?96.:k==0?52.:15.);
+    vec3 lamp=min(vec3(4.),flare[i].rgb*flare[i].w)*range*range;
+    color+=lamp*max(0.,dot(n,l))*(base*.48+sheen*catchlight*(.85+1.4*fresnel));
+  }
+  #endif
   color=air(color,P)+emit*(1.-smoothstep(95.,310.,d));
   gl_FragColor=vec4(color,0.);
 }`
@@ -155,7 +173,10 @@ export function bodywork(ctx,scene) {
   const {sun,night,mist}=ctx.u
   const uniforms={sun,night,mist,rain:ctx.u.rain??{value:0},time:ctx.u.time??{value:0},
     wheelAngle:{value:0},braking:{value:0},pulse:{value:0},reach:{value:12}}
-  const paint=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms})
+  const {lightCount,lantern,flare}=ctx.u
+  if(lightCount)Object.assign(uniforms,{lightCount,lantern,flare})
+  const paint=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,
+    defines:lightCount?{CITY_LIGHTS:1}:{}})
   const root=new T.Group(),shell=new T.Group()
   root.name='Sable'
   root.add(shell,lights(uniforms))
