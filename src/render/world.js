@@ -314,7 +314,7 @@ void main(){
   // Smog darkens the middle distance so towers read as silhouettes against
   // the glow; only the far edge of the city melts into the horizon.
   vec3 smog=vec3(.09,.012,.012)+skyColor(fogDir)*.08;
-  vec3 fogColor=mix(smog,skyColor(fogDir)*.5,smoothstep(1400.,5200.,dist));
+  vec3 fogColor=mix(smog,skyColor(fogDir)*.36,smoothstep(2200.,6000.,dist));
   fogColor*=mix(.6,1.,smoothstep(-60.,300.,p.y));
   // Emitters punch through the haze a little longer.
   float keep=clamp(gray(emit)*.15,0.,.6);

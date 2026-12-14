@@ -52,7 +52,7 @@ export function createSky(shared) {
           float dotv=length(fract(g)-.5);
           float tone=shade*(.75+.35*craters);
           float printed=step(dotv,.55*sqrt(tone))*.85+tone*.15;
-          moonCol=vec3(1.,.86,.8)*(.25+2.6*printed)*disc;
+          moonCol=vec3(1.,.84,.78)*(.18+1.35*printed)*disc;
           c=mix(c,moonCol,disc);
         }
         // Halo around the moon.

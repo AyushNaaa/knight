@@ -623,9 +623,9 @@ export function buildCity(seed = 7) {
   }
 
   // --- the far city: silhouettes past the limits ----------------------------------
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < 1300; i++) {
     const a = rng() * Math.PI * 2
-    const r = R(LIMIT + 160, 3200)
+    const r = LIMIT + 140 + 2700 * Math.pow(rng(), 1.6)
     const x = Math.cos(a) * r, z = Math.sin(a) * r
     if (z > LIMIT + 120 && Math.abs(x) < 2600) continue // the bay
     const near = 1 - (r - LIMIT) / 2600

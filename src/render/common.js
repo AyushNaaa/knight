@@ -29,8 +29,8 @@ float fbm(vec2 p){
 vec3 skyColor(vec3 d){
   float y=d.y;
   float h=max(y,0.);
-  vec3 horizon=vec3(1.15,.1,.04);
-  vec3 low=vec3(.5,.028,.024);
+  vec3 horizon=vec3(1.1,.065,.03);
+  vec3 low=vec3(.5,.022,.02);
   vec3 high=vec3(.1,.008,.02);
   vec3 zenith=vec3(.012,.004,.014);
   vec3 c=mix(horizon,low,smoothstep(0.,.09,h));

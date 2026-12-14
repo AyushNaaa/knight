@@ -229,7 +229,9 @@ void main(){
   // Grade in linear light: a touch more saturation, filmic shoulder.
   float lum=gray(col);
   col=mix(vec3(lum),col,1.1);
-  col=aces(col*1.1);
+  // ACES drifts saturated reds toward orange; lean the mids back to crimson.
+  col*=vec3(1.,.86,.95);
+  col=aces(col*1.12);
   // To display, then print effects that belong to the page.
   col=pow(max(col,0.),vec3(1./2.2));
   // Blacks sink to a violet ink rather than grey.
