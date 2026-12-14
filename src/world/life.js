@@ -216,6 +216,81 @@ export function createLife(scene, city, shared) {
   drizzle.frustumCulled = false
   scene.add(drizzle)
 
+  // --- lamp cones: light hanging in the wet air under every street lamp --------------
+  const coneGeo = new T.CylinderGeometry(.35, 4.2, 7.2, 16, 1, true)
+  coneGeo.translate(0, -3.6, 0)
+  const coneMat = glowBlend(new T.ShaderMaterial({
+    side: T.DoubleSide,
+    uniforms: {},
+    vertexShader: `attribute vec3 tint; varying vec3 vTint; varying float vH; varying vec3 vN; varying vec3 vP;
+      void main(){ vTint=tint; vH=-position.y/7.2; mat4 m=modelMatrix*instanceMatrix; vec4 w=m*vec4(position,1.); vP=w.xyz;
+        vN=normalize(mat3(m)*normal); gl_Position=projectionMatrix*viewMatrix*w; }`,
+    fragmentShader: `varying vec3 vTint; varying float vH; varying vec3 vN; varying vec3 vP;
+      void main(){ vec3 eye=normalize(cameraPosition-vP); float edge=pow(abs(dot(eye,vN)),2.);
+        float d=length(cameraPosition-vP); float near=1.-smoothstep(120.,260.,d);
+        float a=edge*(1.-vH*.8)*near*.11;
+        gl_FragColor=vec4(vTint*a,0.); }`
+  }))
+  const cones = new T.InstancedMesh(coneGeo, coneMat, city.lamps.length)
+  const coneTints = new Float32Array(city.lamps.length * 3)
+  city.lamps.forEach((l, i) => {
+    m4.makeTranslation(l.x, l.y, l.z)
+    cones.setMatrixAt(i, m4)
+    coneTints.set(l.c, i * 3)
+  })
+  coneGeo.setAttribute('tint', new T.InstancedBufferAttribute(coneTints, 3))
+  scene.add(cones)
+
+  // --- steam: plumes from street vents and rooftop stacks ---------------------------
+  const PUFFS = 7
+  const vents = []
+  for (const r of city.roofs) if (rnd() < .035 && !r.bridge && r.y < 160) vents.push([r.x + R(-.3, .3) * r.w, r.y + .5, r.z + R(-.3, .3) * r.d, 1.6])
+  const { xs, zs } = city.streets
+  for (let i = 0; i < 70; i++) {
+    const [x0, x1] = streetsX[Math.floor(rnd() * streetsX.length)]
+    const [z0, z1] = zs[Math.floor(rnd() * zs.length)]
+    vents.push([(x0 + x1) / 2 + R(-4, 4), .1, R(z0, z1), 1])
+  }
+  const puffGeo = new T.PlaneGeometry(1, 1)
+  const puffMat = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.CustomBlending,
+    blendEquation: T.AddEquation, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
+    uniforms: { uTime: shared.uTime, uLight: shared.uStreetLight, uRect: shared.uStreetRect },
+    vertexShader: `attribute vec4 vent; uniform float uTime; varying vec2 vUv; varying float vAge; varying vec3 vP;
+      void main(){
+        float k=float(gl_InstanceID%${PUFFS});
+        float age=fract(uTime*.12+k/${PUFFS}.+vent.x*.013);
+        float size=(1.2+age*5.)*vent.w;
+        vec3 base=vent.xyz+vec3(sin(age*3.+k)*1.5*age,age*18.*vent.w,cos(age*2.+k)*1.5*age);
+        vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
+        vec3 up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+        vec3 p=base+(right*position.x+up*position.y)*size;
+        vUv=uv; vAge=age; vP=p;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader: `uniform float uTime; uniform sampler2D uLight; uniform vec4 uRect; varying vec2 vUv; varying float vAge; varying vec3 vP;
+      float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
+      float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      void main(){
+        vec2 q=vUv-.5; float r=length(q);
+        float cloud=n(q*4.+vAge*3.+uTime*.2)*.6+n(q*9.-uTime*.3)*.4;
+        float a=smoothstep(.5,.05,r)*(.35+cloud)*sin(vAge*3.14159)*.38;
+        vec2 luv=(vP.xz-uRect.xy)/uRect.zw;
+        vec3 lit=texture2D(uLight,clamp(luv,0.,1.)).rgb*exp(-max(vP.y,0.)/14.);
+        vec3 c=vec3(.75,.32,.28)+lit*3.;
+        float d=length(cameraPosition-vP);
+        a*=1.-smoothstep(220.,420.,d);
+        gl_FragColor=vec4(c,a);
+      }`
+  })
+  const steam = new T.InstancedMesh(puffGeo, puffMat, vents.length * PUFFS)
+  const ventAttr = new Float32Array(vents.length * PUFFS * 4)
+  vents.forEach((v, i) => { for (let k = 0; k < PUFFS; k++) ventAttr.set(v, (i * PUFFS + k) * 4) })
+  puffGeo.setAttribute('vent', new T.InstancedBufferAttribute(ventAttr, 4))
+  steam.frustumCulled = false
+  scene.add(steam)
+
   function update(t, dt, camera, motor) {
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i]
