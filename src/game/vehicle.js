@@ -152,6 +152,20 @@ export function createVehicle(ctx,motor,actor,lens,load=loadBodywork){
     return true
   }
 
+  // The canopy animation lasts .76 s. Leave enough time to step clear
+  // after landing, even if a passing car has not reached the door yet.
+  const exitPoint=new Vector3(),relativeEnd=new Vector3(),traffic=[]
+  function crossingExit(x,y,z){
+    const seconds=3
+    exitPoint.set(x,y,z)
+    for(const s of geo.query(x-.35,z-.35,x+.35,z+.35,traffic,y,y+1.69,seconds)){
+      if(!s.dynamic||!s.player)continue
+      relativeEnd.set(x-s.vx*seconds,y-s.vy*seconds,z-s.vz*seconds)
+      if(geo.sweep(s,exitPoint,relativeEnd,.35,1.69))return true
+    }
+    return false
+  }
+
   // Prefer the driver's side. Check both sides and both ends for an
   // unobstructed dismount, including the pilot's head and capsule.
   function findExit(){
@@ -161,7 +175,7 @@ export function createVehicle(ctx,motor,actor,lens,load=loadBodywork){
     for(const [u,w] of [[2.11,0],[-2.11,0],[2.28,-1.15],[-2.28,-1.15],[0,-3.52],[0,3.52]]){
       const x=at.x+fz*u+fx*w,z=at.z-fx*u+fz*w
       const floor=feet.below(x,at.y+.57,z,1.16)
-      if(!floor||floor.s?.dynamic||!feet.clear(x,floor.y,z))continue
+      if(!floor||floor.s?.dynamic||!feet.clear(x,floor.y,z)||crossingExit(x,floor.y,z))continue
       to.set(x,floor.y+1.35,z)
       if(geo.cast(from,to,.39,false)<from.distanceTo(to)-.025)continue
       pilot.set(x,floor.y,z)
