@@ -291,42 +291,15 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
 }`
 
-const shaftFragment = /* glsl */`
+const shaftFragment = intensity => /* glsl */`
 varying vec2 vUv;
 varying float warm, near;
 void main(){
   float across=1.-abs(vUv.y-.5)*2.;
-  float a=across*across*pow(1.-vUv.x,1.5)*.11*near;
+  float a=across*across*pow(1.-vUv.x,1.5)*${intensity}*near;
   if(a<.0015) discard;
   vec3 c=warm>.5?vec3(1.,.78,.84):vec3(1.,.096,.14);
   gl_FragColor=vec4(c*a,clamp(a,0.,1.));
-}`
-
-const rainVertex = /* glsl */`
-uniform float time;
-uniform vec3 eye;
-attribute vec3 seed;
-varying float fade;
-void main(){
-  // Each drop falls through a box that follows the camera.
-  vec3 box=vec3(70.,46.,70.);
-  vec3 p=seed*box;
-  p.y-=time*34.;
-  p=mod(p-eye+box*.5,box)-box*.5+eye;
-  vec3 dir=normalize(vec3(.18,-1.,.08));
-  vec3 view=normalize(cameraPosition-p);
-  float near=length(p-cameraPosition);
-  vec3 side=normalize(cross(dir,view))*.012;
-  vec3 q=p+side*(position.x)+dir*position.y*.6;
-  fade=smoothstep(2.5,7.,near)*(1.-smoothstep(14.,34.,near));
-  gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);
-}`
-
-const rainFragment = /* glsl */`
-uniform float night;
-varying float fade;
-void main(){
-  gl_FragColor=vec4(mix(vec3(.5,.5,.6),vec3(.72,.2,.27),night)*fade*.13,fade*.1);
 }`
 
 export function neo(ctx, game, props) {
@@ -473,7 +446,7 @@ export function neo(ctx, game, props) {
   // Plain additive light: the renderer's shaft blending marks alpha, and
   // its ray pass then rules dashed lines along long thin beams.
   const shaftMat = glow(new T.ShaderMaterial({name:'Searchlight', side:T.DoubleSide,
-    vertexShader:shaftVertex, fragmentShader:shaftFragment}))
+    vertexShader:shaftVertex, fragmentShader:shaftFragment(.11)}))
   const origins = []
   for (let tries=0; tries<740 && origins.length<14; tries++) {
     const x=bounds.west+rand()*(bounds.east-bounds.west), z=bounds.north+rand()*(bounds.south-bounds.north)
@@ -499,25 +472,10 @@ export function neo(ctx, game, props) {
   const patrols=[fleet(props.Drone,droneMat,drones.length,'Patrol'),
     fleet(props.DroneLow,droneMat,drones.length,'Patrol distant')]
   const scans = new T.InstancedMesh(shaftGeo, glow(new T.ShaderMaterial({name:'Scan beam', side:T.DoubleSide,
-    vertexShader:shaftVertex, fragmentShader:shaftFragment.replace('*.11;', '*.2;')})), drones.length)
+    vertexShader:shaftVertex, fragmentShader:shaftFragment(.2)})), drones.length)
   scans.frustumCulled = false
   scans.instanceMatrix.setUsage(T.DynamicDrawUsage)
   scene.add(scans)
-
-  // ---- Rain around the camera.
-  const drops = 2600
-  const rainGeo = new T.InstancedBufferGeometry()
-  rainGeo.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3))
-  rainGeo.setIndex([0, 1, 2, 0, 2, 3])
-  const seeds = new Float32Array(drops*3)
-  for (let i=0; i<seeds.length; i++) seeds[i] = rand()
-  rainGeo.setAttribute('seed', new T.InstancedBufferAttribute(seeds, 3))
-  rainGeo.instanceCount = drops
-  const rainMat = beam(new T.ShaderMaterial({name:'Rain', uniforms:{time:u.time, night:u.night, eye:{value:new T.Vector3()}},
-    vertexShader:rainVertex, fragmentShader:rainFragment}))
-  const rain = new T.Mesh(rainGeo, rainMat)
-  rain.frustumCulled = false
-  scene.add(rain)
 
   const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), s = new T.Vector3(1, 1, 1)
   const pos = new T.Vector3(), dir = new T.Vector3(), up = new T.Vector3(0, 1, 0)
@@ -663,10 +621,6 @@ export function neo(ctx, game, props) {
       mesh.instanceColor.needsUpdate=true
     }
     scans.instanceMatrix.needsUpdate = true
-
-    // The far curtain of rain follows the weather setting.
-    rain.visible = (u.rain?.value ?? 1) > .5
-    rainMat.uniforms.eye.value.copy(camera.position)
   })
   const report = {lanes:used.length, candidates:lanes.reduce((n,pool)=>n+pool.length,0), cars:cars.length, dragons, ships, beams:beams.length}
   ctx.neo = report

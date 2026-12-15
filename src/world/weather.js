@@ -102,14 +102,17 @@ void main(){
   // wrap the top of the column with the eye, without attaching it to the lens.
   float height=(1.-age)*7.8;
   float cycle=max(0.,floor((cameraPosition.y-roof-height+3.9)/7.8));
-  height+=7.8*cycle;
+  // Adjacent columns of falling drops occupy the same world grid.
+  // Follow the next cycle's impact point as the upper drop descends.
+  float layer=step(.5,-position.z);
+  height+=7.8*(cycle+layer);
   vec2 wind=vec2(.139,.052)+.036*sin(vec2(.43,.19)*time+cell*.13);
-  vec2 next=cell+.24+.52*fract(pulse.yz+(floor(clock)+1.)*vec2(.61803,.38197));
+  vec2 next=cell+.24+.52*fract(pulse.yz+(floor(clock)+1.+cycle+layer)*vec2(.61803,.38197));
   vec2 at=next-wind*height;
   float y=roof+height;
   float size=.006+.004*pulse.z;
   vec3 line=vec3(-wind.x,1.,-wind.y)*(.14+.13*pulse.x);
-  float gain=.18;
+  float gain=.18-.04*layer;
   if(position.z>0.){
     // A short recoil arcs out from the exact strike point.
     float t=min(1.,age*5.6);
@@ -154,7 +157,7 @@ export function weather(ctx){
   function attach(geo){
     const geometry=new InstancedBufferGeometry()
     const positions=[],index=[],offsets=[]
-    for(const kind of [0,1]){
+    for(const kind of (ctx.low?[0,1]:[0,1,-1])){
       const base=positions.length/3
       positions.push(-1,0,kind, 1,0,kind, 1,1,kind, -1,1,kind)
       index.push(base,base+1,base+2,base,base+2,base+3)

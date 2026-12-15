@@ -36,6 +36,11 @@ ${motion}
 ${shadowCode}
 #endif
 
+vec3 rainSurface(vec3 c,vec3 site){
+  ${wetWater}
+  return max(c,vec3(.002));
+}
+
 void main() {
   vec2 eye = cameraPosition.xz;
   float h = max(.08,cameraPosition.y - water.y);
@@ -76,7 +81,8 @@ void main() {
     float lane=min(abs(p.y-109.),min(abs(p.y-479.),abs(p.y-997.)));
     float arch=soft((p.x-1056.)*.017)*soft((lane+chop*6.)*.027);
     sea+=vec3(.89,.045,.13)*arch*wave;
-    gl_FragColor=vec4(mix(sea,air(sea,water),smoothstep(410.,2150.,dist)),1.);
+    sea=mix(sea,air(sea,water),smoothstep(410.,2150.,dist));
+    gl_FragColor=vec4(rainSurface(sea,water),1.);
     return;
   }
   float angle=dot(sight,normalize(vec2(-sun.z,sun.x)));
@@ -206,11 +212,7 @@ void main() {
     float glimmer=banks.b*soft(coast.x*.021)+banks.a*soft(coast.y*.021);
     c+=vec3(.964,.491,.15)*glimmer*max(.04,.37+stroke)*(.75+.63*night)*(1.-haze);
   }
-  {
-    vec3 site=water;
-    ${wetWater}
-  }
-  gl_FragColor=vec4(max(c,vec3(.002)),1.);
+  gl_FragColor=vec4(rainSurface(c,water),1.);
 }
 `
 
