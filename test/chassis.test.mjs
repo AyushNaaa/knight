@@ -114,3 +114,14 @@ test('overhangs clear the canopy but stop the swept rear fins on both sides',()=
     else assert.ok(car.position.z>9&&car.position.z<10.5)
   }
 })
+
+test('a sloping shop threshold stops the nose before the front axle reaches it',()=>{
+  const step={tag:'threshold',x:0,y:asphalt+.21,z:12,w:4,d:1,h:.5,slope:.4}
+  const {car,run}=road({shapes:[step]})
+  let peak=0
+  for(let i=0;i<180;i++){
+    peak=Math.max(peak,run(1,{y:1}))
+    assert.ok(car.position.z+2.674<=11.5)
+  }
+  assert.ok(peak>5)
+})

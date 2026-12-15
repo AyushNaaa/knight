@@ -149,7 +149,9 @@ export function chassis(geo,isWater=waterAt) {
       // The next ramp begins under the nose before the centre of the
       // chassis reaches its seam. Compare the ramp with the pitched body
       // at that seam. A raised guard still stands above this clearance.
-      const reach=s.slope ? Math.max(0,abs((at.x-s.x)*s.sin+(at.z-s.z)*s.cos)-s.d*.5) : 0
+      // Only driveable bridge panels carry the wheels up the grade.
+      // Applying that allowance to stoops lets the nose clip into steps.
+      const reach=s.tag==='bridge'&&s.slope ? Math.max(0,abs((at.x-s.x)*s.sin+(at.z-s.z)*s.cos)-s.d*.5) : 0
       const underside=geo.bottom(s,at.x,at.z)-at.y
       if(top<=at.y+.195+abs(s.slope)*reach||underside>1.62)continue
       const normal=underside<=1.35?obstacle(s,at,fx,fz):

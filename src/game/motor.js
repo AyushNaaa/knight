@@ -56,7 +56,7 @@ export function createMotor(ctx) {
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
     cornerLeft:null, cornerRight:null, runWall:null, glide:false, glideAge:0, jetAge:Infinity}
-  const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast, geo,
+  const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast,
     geo,fuel:1,recharge}
   const gdir = new Vector3(), gaim = new Vector3(), gaxis = new Vector3()
   let jetCool = 0
