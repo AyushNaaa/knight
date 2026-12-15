@@ -60,7 +60,27 @@ try{
    return {gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown',median:samples[50],p95:samples[95],
      res:[gl.drawingBufferWidth,gl.drawingBufferHeight],info:ctx.renderer.info.render,position:game.motor.position.toArray()}
  }))
- if(process.argv.includes('--models'))await models()
+ console.log('Startup phases (ms)',await p.evaluate(()=>Object.fromEntries(
+   performance.getEntriesByType('measure').filter(e=>['stage','city','player','first frames','ready'].includes(e.name))
+     .map(e=>[e.name,Math.round(e.duration)]))))
+ if(process.argv.includes('--review')){
+   await exercise()
+   await p.setViewportSize({width:1280,height:720})
+   await p.keyboard.press('Tab')
+   await p.keyboard.press('r')
+   await p.waitForFunction(()=>!vanta.game.state.paused&&vanta.game.state.summit)
+   await weather()
+   await panorama()
+   await fleetViews()
+   await p.evaluate(()=>{vanta.game.summit();vanta.game.render(0)})
+   await models()
+ }
+ else if(process.argv.includes('--weather')){
+   await weather()
+   await panorama()
+   await fleetViews()
+ }
+ else if(process.argv.includes('--models'))await models()
  else if(devices)await inputs()
  else if(process.argv.includes('--tour'))await tour()
  else if(label!=='baseline')await exercise()
@@ -181,14 +201,26 @@ async function exercise(){
 }
 
 async function frames(mode){
- const times=await p.evaluate(async()=>{
-   const t=[]
-   for(let i=0;i<101;i++)t.push(await new Promise(requestAnimationFrame))
-   const dt=t.slice(1).map((v,i)=>v-t[i]).sort((a,b)=>a-b)
-   const renderer=vanta.ctx.renderer,gl=renderer.getContext()
-   return [dt[50],dt[95],gl.drawingBufferWidth,renderer.info.render.calls,renderer.info.render.triangles]
+ const samples=await p.evaluate(async()=>{
+   const {game,ctx}=vanta,renderer=ctx.renderer,gl=renderer.getContext()
+   const intervals=[],moving=[]
+   let previous=await new Promise(requestAnimationFrame),last=game.car.speed
+   for(let i=0;i<100;i++){
+     const now=await new Promise(requestAnimationFrame)
+     const speed=game.car.speed
+     intervals.push(now-previous)
+     if(game.car.mode==='drive'&&last>3&&speed>3) moving.push(now-previous)
+     previous=now
+     last=speed
+   }
+   function stats(a){
+     a.sort((x,y)=>x-y)
+     return {frames:a.length,median:a[Math.floor(a.length*.5)],p95:a[Math.floor(a.length*.95)]}
+   }
+   return {all:stats(intervals),moving:stats(moving),width:gl.drawingBufferWidth,
+     draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}
  })
- console.log(mode,'median and p95 ms, width, draws, triangles',times)
+ console.log(mode,'frame times (ms)',JSON.stringify(samples))
 }
 
 async function tour(){
@@ -393,4 +425,110 @@ async function models(){
  assert.ok(open>.5)
  await view('canopy',-1.09,5.9,.9,2.05,true)
  console.log('Model views and deployment passed',board,open)
+}
+
+// Isolate the actual channel mesh from falling streaks and wet banks.
+// Draw at a frozen time so differences can only come from the rain uniform.
+async function weather(){
+ const toggle=p.locator('[data-do="toggleRain"]')
+ await p.keyboard.press('p')
+ await toggle.click()
+ assert.equal(await p.evaluate(()=>localStorage.getItem('vanta-rain')),'off')
+ await p.keyboard.press('p')
+ await p.waitForFunction(()=>vanta.ctx.u.rain.value===0)
+ await p.keyboard.press('p')
+ await toggle.click()
+ await p.keyboard.press('p')
+ await p.waitForFunction(()=>vanta.ctx.u.rain.value===1)
+ for(const [name,x,z] of [['river',-217,-388],['channel',1049,600],['harbor',1140,1350]]){
+   const result=await p.evaluate(({x,z})=>{
+     const {game,ctx}=vanta,{renderer,camera,u}=ctx
+     const water=ctx.scene.getObjectByName('East River')
+     const gl=renderer.getContext(),previous=renderer.getRenderTarget()
+     game.state.paused=true
+     game.reset({position:[x,-18,z],heading:Math.PI,view:{yaw:0,pitch:.3,zoom:6}})
+     camera.position.set(x,-19,z)
+     camera.lookAt(x,-22.2,z-4)
+     game.render(0)
+     // Rings are sparse at a frozen time. Sample across the whole water
+     // surface so a patch between two drops cannot look like dry weather.
+     const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight
+     const pixels=new Uint8Array(width*height*4)
+     function sample(rain){
+       u.rain.value=rain
+       renderer.setRenderTarget(null)
+       renderer.clear()
+       renderer.render(water,camera)
+       gl.readPixels(0,0,width,height,
+         gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+       return pixels.slice()
+     }
+     try{
+       const dry=sample(0),wet=sample(1),again=sample(0)
+       let changed=0,unstable=0,highlights=0
+       for(let i=0;i<dry.length;i+=4){
+         if(dry[i]!==again[i])unstable++
+         if(dry[i]!==wet[i])changed++
+         if(wet[i]>dry[i]+4)highlights++
+       }
+       return {changed,highlights,unstable}
+     }finally{
+       u.rain.value=1
+       renderer.setRenderTarget(previous)
+       game.render(0)
+     }
+   },{x,z})
+   console.log(name,result)
+   await shot(name+'-wet')
+   assert.equal(result.unstable,0,'repeat dry render changed')
+   assert.ok(result.changed>500&&result.highlights>0,name+' has no visible rain ripples')
+ }
+}
+
+async function panorama(){
+ for(const [district,x,y,z] of [['summit',94,460,294],['vesper',910,295,-952],['kiln',2150,325,821],['gardens',54,360,1600]]){
+   for(const [direction,yaw] of [['N',0],['E',-Math.PI/2],['S',Math.PI],['W',Math.PI/2]]){
+     await p.evaluate(({x,y,z,yaw})=>{
+       const {ctx,game}=vanta
+       game.state.paused=true
+       game.reset({position:[x,y,z],heading:yaw+Math.PI,view:{yaw,pitch:.25,zoom:6}})
+       ctx.cut?.()
+       for(let i=0;i<3;i++)game.render(0)
+     },{x,y,z,yaw})
+     await shot(district+direction)
+   }
+ }
+}
+
+async function fleetViews(){
+ for(const name of ['airship','dragon','drone']){
+   await p.evaluate(name=>{
+     const {ctx,game}=vanta,{camera,scene}=ctx
+     game.summit()
+     game.render(0)
+     const offset=camera.position.clone(),target=offset.clone()
+     if(name==='drone'){
+       const patrol=[scene.getObjectByName('Patrol'),scene.getObjectByName('Patrol distant')].find(o=>o.count)
+       if(!patrol)throw Error('No drones near summit')
+       const pose=camera.matrixWorld.clone()
+       patrol.getMatrixAt(0,pose)
+       target.setFromMatrixPosition(pose)
+       offset.set(3,2,4).transformDirection(pose).multiplyScalar(7)
+     }else{
+       const ship=name==='airship'
+       const mesh=(ship?ctx.neo.ships:ctx.neo.dragons)[0].mesh
+       target.copy(mesh.position)
+       if(ship)offset.set(43,2,0)
+       else offset.set(38,14,57)
+       offset.applyQuaternion(mesh.quaternion)
+     }
+     camera.position.copy(target).add(offset)
+     camera.lookAt(target)
+     camera.fov=42
+     camera.updateProjectionMatrix()
+     ctx.cut?.()
+     for(let i=0;i<3;i++)game.render(0)
+   },name)
+   await shot(name)
+ }
 }

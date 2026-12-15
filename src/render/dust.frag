@@ -8,7 +8,6 @@ uniform float night;
 uniform sampler2D streetLight;
 uniform highp sampler3D boroughLight;
 layout(location=1) out vec4 lamp;
-/* shadows */
 vec3 bounce(vec3 p){
   vec2 a=p.xz-vec2(12.,84.);
   vec2 pos=.5+(.1*a+.2125*clamp(a,-224.,224.))/vec2(304.,384.);
@@ -61,11 +60,9 @@ vec3 uplight(vec3 origin,vec3 v,float distanceM,float jitter){
 void main(){
   float z=meters(point);
   vec3 ray=(invProj*vec4(point*2.-1.,0.,1.)).xyz;
-  float reach=min(216.,z*length(ray));
   float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  float density=1.-exp(-reach*.0142);
-  float day=solar_shafts(world[3].xyz,mat3(world)*normalize(ray),reach,jitter);
-  gl_FragColor=vec4(density*day,density*(1.-day),z/(z+66.),occlusion(z,jitter));
+  // Only depth and ambient occlusion feed the night resolve.
+  gl_FragColor=vec4(0.,0.,z/(z+66.),occlusion(z,jitter));
   // Light on the surface and the portion visible as it scatters along
   // the ray to it. The depth buffer stops both at the first opaque face.
   vec3 origin=world[3].xyz;

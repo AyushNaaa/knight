@@ -156,3 +156,36 @@ neo-noir future city and swaps in a Beyond-style hero built in Blender.
   - Distant searchlight shafts are faint by design.
   - Gotchas found while building this (cast returns a distance; open cones get inked; nested
     shader loops hang on D3D) are recorded in `tasks/lessons.md`.
+
+## Resume from 05a014f
+
+- [x] Review reference pilot and Sable in production lighting. Improve black material readability, retain silhouette and rig. Check close-ups, deployment, driving and publish model checkpoint.
+- [x] Cover outer channel rain and verify toggle and surface response. Remove remaining distance wash and inspect island and horizon views.
+- [x] Repair frontier coverage for parked arrivals, hull contacts and clearance. Verify coast, bridges and movement.
+- [x] Review Blender props, measure moving street frame times and startup, optimize without losing visible detail.
+- [ ] Run unit, production, device and live checks and record remaining limitations.
+
+### Review of the continuation
+
+- Model checkpoint a0fcf3b deployed after the 68-bone rig, close-up and canopy checks. The pilot uses reflected sky fill. Sable picks up nearby city lights.
+- The structural review covered 835 district lots, 224 Uptown entries, 99 core parcels and the outer skyline. The five large blank masses identified have bespoke theatre or church facades. Reviewed N/E/S/W views from the summit, High Gardens, Kiln and Vesper in out/shots/wetview. The outermost backdrop still uses simplified geometry and horizon profiles.
+- Dry/wet/dry comparisons of the water mesh at fixed time produced 4,867 brighter pixels in the river, 3,885 in the channel and 2,292 in the harbor. The repeated dry frames matched in all three. The old duplicate camera rain is gone.
+- The frontier test exposed a penetration on the Vesper threshold at x=1184, z=-831. An allowance for bridge slopes had also applied to the entrance steps. A frame-by-frame regression failed before the fix and passed afterward. The full frontier run passed 31 road summons including both walking approaches, six collisions, low and open ejection, and 20 coastline spans. One road under a deck was excluded from the street sample and a dedicated clearance fixture tested High Gardens.
+- Regenerated props and fauna with continuous drone ducts and moving rotor blades, articulated dragon details, vents, lit airships, vegetation, bats and sweepers. Both files together are about 11.5% smaller. Standalone preview in out/prop-qa.png.
+
+## Knight rename while overhaul is paused
+
+- [x] Isolate from unreleased gameplay work and preserve remote README changes.
+- [x] Remove the loader title. Keep skyline, bar, progress text and error handling.
+- [x] Update the public name, menu, airship, package, sharing and installed app.
+- [x] Rename GitHub repository and verify Pages, tab, manifest and loading screen.
+
+### Knight release review
+
+- Isolated d6de3c4 on the published branch, preserving the newer README and keeping the ongoing gameplay work separate. The subsequent README change b57f54f deployed successfully.
+- Verified https://ayushnaaa.github.io/knight/ in Chrome. The tab, installed app names and share title read Knight. The loading screen showed the skyline, bar and live progress without a title. Desktop and mobile layout checks passed. The in-game pause and map menus use Knight. 187 release tests passed. Browser errors were empty.
+
+## Knight combined release
+
+- [x] Check the merged models, scene and night lighting in the production build. All 191 unit tests passed. Chrome completed the model, bridge, skyline, water, driving and reboarding checks. Startup took 68.8 s, with a 33.3 ms median and 34.5 ms p95 for the moving drive sample at 843 px wide.
+- [ ] Repeat frontier checks after the traffic fix, verify Pages and run the production Chrome and device suites.

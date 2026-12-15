@@ -64,3 +64,11 @@
 - Under vsync, a governor that judges each step by the frame rate sees no
   gain until the frame fits a refresh. Keep stepping while the rate is
   stuck on a lower stair.
+
+## Continuation checks
+
+- A reset removes a parked vehicle. Approach it with directional input and verify its location throughout boarding.
+- Check the hull after every step, including transient penetrations that the solver corrects on a later frame. Apply ramp clearance only to driveable bridge surfaces.
+- Compare water under the same camera and simulation time, isolating the surface from falling streaks. A small crop between ring crests gives a false negative.
+- Report frame times while travelling separately from stationary samples. Record the drawing buffer resolution and startup phases.
+- Check approaching traffic over the canopy opening and dismount interval. A clear exit at the start can be occupied by the time the pilot reaches the street.

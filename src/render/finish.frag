@@ -22,32 +22,26 @@ float meters(vec2 p){
   #endif
 }
 float gray(vec3 c){return dot(c,vec3(.265,.61,.125));}
-vec4 litAir(vec2 uv, float d) {
+vec2 litAir(vec2 uv, float d) {
   vec4 v=texture2D(shafts,uv);
   float ratio=1./(1.+820.*(v.z-d)*(v.z-d));
-  return vec4(v.rg,1.,v.a)*ratio;
+  return vec2(1.,v.a)*ratio;
 }
 vec3 scatterLight(vec3 color, vec2 uv, float z) {
   if(z>3200. || paint<.001)return color;
-  vec3 ray=normalize((invProj*vec4(uv*2.-1.,0.,1.)).xyz);
-  float incidence=max(0.,dot(ray,sunRay));
-  float glow=pow(incidence,7.);
   vec2 w=shaftPx*.691;
   float d=z/(z+66.);
-  vec4 s=litAir(uv+w,d)+litAir(uv-w,d)
+  vec2 s=litAir(uv+w,d)+litAir(uv-w,d)
     +litAir(uv+vec2(w.x,-w.y),d)+litAir(uv+vec2(-w.x,w.y),d);
-  vec3 spans=s.xyw/max(1.05,s.z);
-  float scatter=(.058+.28*glow+.062*pow(incidence,55.))*(1.-.76*smoothstep(110.,765.,z));
-  vec3 tint=vec3(1.,.701,.364)*spans.x-vec3(.198,.103,.017)*spans.y;
-  vec3 light=scatter*tint*(1.-.867*clamp(color,0.,1.));
-  vec3 occluded=color*max(vec3(.63),1.-vec3(.52,.59,.472)*spans.z*(1.-actorMask*.79));
+  float occlusion=s.y/max(1.05,s.x);
+  vec3 occluded=color*max(vec3(.63),1.-vec3(.52,.59,.472)*occlusion*(1.-actorMask*.79));
   vec3 glowMap=texture2D(reflected,uv).rgb;
   vec3 inkLight=glowMap*(.243+.84*night)*(.34+.89*color);
   // Keep strong areas of dark blue between pools of light, including
   // the near faces of towers. A few lit floors should carry the drawing.
   float above=smoothstep(94.,628.,z)*night*(1.-actorMask);
   vec3 plate=occluded*(1.-vec3(.26,.165,.057)*above);
-  return plate+light*(1.-night)*(1.-actorMask)*smoothstep(1.6,6.,z)+
+  return plate+
     inkLight*(1.-.64*actorMask)*(1.-clamp(color*.72,0.,1.));
 }
 float hash(vec2 p){
@@ -226,12 +220,8 @@ void main(){
   float corner=1.-pow(max(.0,vignette.x*vignette.y),.36);
   work*=1.-.19*corner;
   work+=vec3(.014,.003,.021)*corner;
-  // The halo of a lamp is printed through a screen: solid at the lamp,
-  // breaking into dots as it fades.
   float halo=gray(veil);
-  // Vanta keeps lamp halos smooth, as a lens sees them.
-  float raster=1.;
-  veil=mix(vec3(halo),veil,1.+.5*press.w)*raster;
+  veil=mix(vec3(halo),veil,1.+.5*press.w);
   work+=veil*(.39+.12*night)*(1.-.36*clamp(work,0.,1.));
   work=(work-.42)*vec3(1.047,1.049,1.06)+vec3(.429,.431,.429);
   work=mix(vec3(gray(work)),work,1.011);

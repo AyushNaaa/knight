@@ -59,6 +59,9 @@ vec3 halftone(vec2 q,vec2 w,float dist){
 float gray(vec3 c){return dot(c,vec3(.265,.61,.125));}
 
 void main(){
+  // Permanent night. Specialize the shared surface shader so sun glints,
+  // shadow fetches and the daytime grade fold away on every city draw.
+  const float night=1.;
   vec3 p = vPoint;
   vec3 N = normalize(vForm);
   if(!gl_FrontFacing)N=-N;

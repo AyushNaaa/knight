@@ -4,7 +4,6 @@ import dust from './dust.frag?raw'
 import wet from './puddles.frag?raw'
 import {gesture} from './gesture.js'
 import {contactInk,wallShade} from './touch.js'
-import {shadowCode} from './shadows.js'
 import {scatter as streetLight} from './scatter.js'
 import {edgeActor} from '../player/edge.js'
 
@@ -52,8 +51,8 @@ export function film(ctx){
   const rays=new T.WebGLRenderTarget(1,1,{depthBuffer:false,count:2})
   const lens={...u,depths:value(hdr.depthTexture),nearZ:value(camera.near),farZ:value(camera.far),
     invProj:value(camera.projectionMatrixInverse),world:value(camera.matrixWorld)}
-  const scatter=new T.ShaderMaterial({vertexShader:quad,defines:{SOLAR_SHAFT_TAPS:low?7:14,LIGHT_SAMPLES:low?5:10},
-    fragmentShader:dust.replace('/* shadows */',()=>shadowCode),
+  const scatter=new T.ShaderMaterial({vertexShader:quad,defines:{LIGHT_SAMPLES:low?5:10},
+    fragmentShader:dust,
     depthTest:false,depthWrite:false,uniforms:{...lens,streetLight:streetLight()}})
   const blit=new T.ShaderMaterial({vertexShader:quad,fragmentShader:filter,depthTest:false,depthWrite:false,
     uniforms:{source:value(null),footprint:value(new T.Vector2()),seed:value(false)}})

@@ -30,39 +30,10 @@ float solar_edge(vec3 p) {
   return smoothstep(.474,.498,max(e.x,e.y));
 }
 
-// The city map covers the air between buildings too. Project a camera
-// ray once, then advance in texture space for one depth comparison per tap.
-// jitter is a fraction of the first step (.5 samples the midpoints).
-#ifndef SOLAR_SHAFT_TAPS
-  #define SOLAR_SHAFT_TAPS 8
-#endif
 vec3 solar_lightSpace(vec3 v) {
   vec3 q=solar_axes*v;
   q.y+=solar_skew*q.x;
   return q;
-}
-
-float solar_transmit(vec3 p) {
-  vec3 e=abs(p-.5);
-  float outside=smoothstep(.474,.498,max(max(e.x,e.y),e.z));
-  return mix(texture(solar_city,p),1.,outside);
-}
-
-float solar_air(vec3 wp) {
-  vec3 p=solar_lightSpace(wp)-solar_cityEye.xyz;
-  return solar_transmit(p*solar_cityScale+vec3(.5,.5,0.));
-}
-
-float solar_shafts(vec3 eye, vec3 unitRay, float distanceM, float jitter) {
-  vec3 p=(solar_lightSpace(eye)-solar_cityEye.xyz)*solar_cityScale+vec3(.5,.5,0.);
-  vec3 stride=solar_lightSpace(unitRay)*solar_cityScale*(distanceM/float(SOLAR_SHAFT_TAPS));
-  p+=stride*jitter;
-  float visible=0.;
-  for (int i=0;i<SOLAR_SHAFT_TAPS;i++) {
-    visible+=solar_transmit(p);
-    p+=stride;
-  }
-  return visible/float(SOLAR_SHAFT_TAPS);
 }
 
 float sunlit(vec3 wp, vec3 worldNormal, out float sky) {
@@ -286,6 +257,20 @@ export function makeShadows(ctx) {
       map.frame(width,height,bounds.depth,rows)
       map.draw(blocks,center,front-sun.dot(center))
       map.releaseTarget()
+    }
+    // In permanent night only the steam plumes use the static light map.
+    // Keep one city-wide projection and share its depth and transform with
+    // the other sampler slots. No daylight roof or downtown pass is needed.
+    if(ctx.archipelago){
+      capture(city,bounds,2048)
+      for(const name of ['core','roofs','actor']){
+        u['solar_'+name].value=city.depthTexture
+        u['solar_'+name+'Eye'].value.copy(u.solar_cityEye.value)
+        u['solar_'+name+'Scale'].value.copy(u.solar_cityScale.value)
+      }
+      u.solar_axes.value.setFromMatrix4(city.camera.matrixWorldInverse)
+      u.solar_active.value=1
+      return
     }
     const expanded=ctx.borough===true || ctx.crossing===true
     capture(core,expanded ? cityFrame({u}) : bounds)
