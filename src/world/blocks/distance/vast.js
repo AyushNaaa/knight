@@ -153,12 +153,12 @@ function mainland(ctx,skyline){
       strip(-1810,-8500,-135,2790)
       quay(-1810,-estuaryEnd,-135)
     }
-    strip(dir*2060,dir*8500,-2780,-662)
+    strip(dir*2060,dir*8500,-2037,-662)
     strip(dir*estuaryEnd,dir*8500,-662,-135)
     quay(dir*2060,dir*estuaryEnd,-662)
   }
   strip(-8500,8500,2790,8500)
-  strip(-8500,8500,-8500,-2780)
+  strip(-8500,8500,-8500,-2037)
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new Float32BufferAttribute(vertices,3))
   geometry.setIndex(indices)

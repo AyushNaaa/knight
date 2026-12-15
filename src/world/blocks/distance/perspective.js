@@ -14,11 +14,11 @@ export const perspective=/* glsl */`
   vec3 dissolve(vec3 color,vec3 p){
     vec2 ray=p.xz-cameraPosition.xz;
     float d=max(1.,length(ray));
-    float haze=smoothstep(1100.,8300.,d);
+    // Fade the final 1.6 km before clipping. Keep luminous windows
+    // brighter than the horizon even at grazing angles.
+    float haze=smoothstep(6200.,7800.,d);
     vec3 distant=afterglow(ray/d,haze);
-    float floorAir=1.-smoothstep(-28.,84.,p.y);
-    float wash=smoothstep(1200.,3700.,d)*.65+.30*smoothstep(3150.,7010.,d);
-    vec3 shade=color*(1.-vec3(.094,.13,.078)*smoothstep(731.,1930.,d)*(.68+.32*floorAir));
-    return mix(shade,distant-vec3(.092,.076,.065)*floorAir*(1.-haze)*(1.-.74*night),wash);
+    float lit=smoothstep(.34,1.,max(color.r,max(color.g,color.b)));
+    return mix(color,distant,haze*(1.-.7*lit));
   }
 `

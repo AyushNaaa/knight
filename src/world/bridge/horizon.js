@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import { Batch, rng } from '../batch.js'
 import { landmarkAir } from './wires.js'
 import { watch } from './visibility.js'
+import { approachLine } from '../blocks/distance/slipways.js'
 
 const sides=[-1,1]
 const stone={kind:'stone',color:0x68526a}
@@ -18,7 +19,7 @@ const sky={kind:'zinc',color:0x839ba1}
 // along the diagonal roadway is measured by its -Z projection.
 // Their strands share the main bridge's existing filtered line drawing.
 function approach(b,wire,toLocal,east) {
-  const offset=east?1430:-1370, slope=east ? .2 : -.25
+  const {offset,slope}=approachLine(east?1:-1)
   const yaw=-Math.atan(slope), c=Math.cos(yaw), u=Math.sin(yaw)
   const p=(x,y,s)=>[offset+slope*(s-398)+x*c,y,-s-x*u]
   const box=(x,y,s,w,h,d,color)=>b.box(...p(x,y,s),w,h,d,color,yaw)

@@ -1,7 +1,14 @@
 import { MILL,PIER,LOUVRE } from './panes.js'
 
+// Relocate the scenery crossing by the same number of lots as the
+// east shoreline. The inhabited island occupies its old landing.
+export const eastShift=17*82
+export function approachLine(sign){
+  return sign<0?{offset:-1370,slope:-.25}:{offset:1430+eastShift,slope:.2}
+}
+
 function landing(sign){
-  const offset=sign<0?-1370:1430, slope=sign<0?-.25:.2
+  const {offset,slope}=approachLine(sign)
   const yaw=-Math.atan(slope), c=Math.cos(yaw), u=Math.sin(yaw)
   const x=z=>offset-slope*(z+398)
   return {x,yaw,point:(t,y,z)=>[x(z)+t*c,y,z-t*u]}
@@ -10,7 +17,8 @@ function landing(sign){
 // Clip the industrial blocks back from the two distant approaches,
 // including the strip from the foot of each ramp to the next junction.
 export function abutments(site,k,n){
-  if(n>1 || Math.abs(k)<15 || Math.abs(k)>17)return false
+  const span=n>=-11 && n<=-10 || n>=-1 && n<=1
+  if(!span)return false
   const approach=landing(k)
   const x=k*82+12,z=n===-1?-82.5:74*n-2
   const a=approach.x(z-28)-x, b=approach.x(z+28)-x

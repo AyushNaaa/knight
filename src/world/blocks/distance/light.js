@@ -464,7 +464,7 @@ export function distanceLight(ctx,atlas,washes,tiles){
   const defines=strokeSheet?{BRUSH:1}:{}
   if(ctx.borough===true)defines.BOROUGH=1
   const uniforms={sun,paint,time,night,strokeSheet,
-    plates:{value:panes(ctx.low || ctx.borough===true)},asphalt:{value:asphalt(ctx.borough===true)}}
+    plates:{value:panes(ctx.low)},asphalt:{value:asphalt(ctx.borough===true)}}
   if(tiles){
     uniforms.signs={value:tiles.map}
     const returns=[...tiles.grilles.slice(0,6),...tiles.sashes.slice(0,2),

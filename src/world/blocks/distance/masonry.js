@@ -35,15 +35,15 @@ export function cityMesh(ctx,batch,material,name,order,art=false){
 // stay hidden from the whole walkable area, including the orbiting camera.
 export function lot(batch,x,z,angle,roll,area=core){
   const s=Math.sin(angle), c=Math.cos(angle)
-  const eyeX=(12-x)*c-(area.center-z)*s, eyeZ=(12-x)*s+(area.center-z)*c
+  const dx=(area.centerX??12)-x, dz=area.center-z
+  const eyeX=dx*c-dz*s, eyeZ=dx*s+dz*c
   const mx=area.halfWidth*Math.abs(c)+area.halfDepth*Math.abs(s)
   const mz=area.halfDepth*Math.abs(c)+area.halfWidth*Math.abs(s)
   const range=Math.hypot(eyeX,eyeZ), ux=eyeZ/range, uz=-eyeX/range
-  let edge=Math.hypot(Math.max(0,Math.abs(x-12)-area.wall),Math.max(0,z-area.end))
-  if(area.annex){
-    const {left,right,end}=area.annex
-    edge=Math.min(edge,Math.hypot(Math.max(0,left-x,x-right),Math.max(0,z-end)))
-  }
+  // Measure from the closest reachable shoreline. A lot above Vesper
+  // or beside Kiln may be thousands of metres from the original grid.
+  const edge=area.edge?area.edge(x,z):
+    Math.hypot(Math.max(0,Math.abs(x-12)-area.wall),Math.max(0,z-area.end))
   const seed=roll()
   const roofTint=[0x64475b,0x535575,0x454259,0x4d4562][Math.floor(seed*4)]
   const pick=list=>list[Math.floor(roll()*list.length)]
@@ -67,10 +67,10 @@ export function lot(batch,x,z,angle,roll,area=core){
     const surface=span=>kind>0 ?
       {color,kind,glow:tone,ao:100*floor+Math.max(1,Math.round(span/pitch[kind]))}
       :{color,glow:seed}
-    if(!(mask&1) && eyeZ>f-mz)batch.quad(a,e,E,A,surface(w))
-    if(!(mask&2) && eyeX>r-mx)batch.quad(e,i,I,E,surface(d))
-    if(!(mask&4) && eyeZ<b+mz)batch.quad(i,o,O,I,surface(w))
-    if(!(mask&8) && eyeX<l+mx)batch.quad(o,a,A,O,surface(d))
+    if(!(mask&1) && eyeZ>Math.min(f,front)-mz)batch.quad(a,e,E,A,surface(w))
+    if(!(mask&2) && eyeX>Math.min(r,right)-mx)batch.quad(e,i,I,E,surface(d))
+    if(!(mask&4) && eyeZ<Math.max(b,back)+mz)batch.quad(i,o,O,I,surface(w))
+    if(!(mask&8) && eyeX<Math.max(l,left)+mx)batch.quad(o,a,A,O,surface(d))
     if(top<area.ceiling){
       const roof=w*d>160
       batch.quad(A,E,I,O,{color:roof?roofTint:color,glow:tone,ao:roof?-1:1})

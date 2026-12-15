@@ -19,15 +19,15 @@ const skyline=[
   [ -5,21,1.9,139,'tower',FLUTE,0xba8160],
   [  2,22,3.2,341,'spire',FLUTE,0xbb865f],
   [  4,21,1.8,153,'book',PANEL,0x4e9da9],
-  [ 10,19,2.3,221,'arcade',LEDGE,0xab8781],
+  [ 10,26,2.3,221,'arcade',LEDGE,0xab8781],
   [ 13,24,3.3,177,'cap',BRACE,0x527f85],
-  [ 15,18,2.8,327,'wings',GLASS,0x537e93],
-  [ 17,16,2.1,219,'book',PANEL,0x599292],
-  [ 17,7,3.2,386,'lantern',FLUTE,0xd4a07b],
-  [ 19,8,2.6,268,'tower',PIER,0x956c67],
-  [ 16,5,1.9,178,'dome',FLUTE,0x947268],
-  [ 19,5,4.1,158,'cap',LEDGE,0x809fab],
-  [ 17,3,3.1,201,'book',GLASS,0x528b91],
+  [ 15,23,2.8,327,'wings',GLASS,0x537e93],
+  [ 32,16,2.1,219,'book',PANEL,0x599292],
+  [ 34,7,3.2,386,'lantern',FLUTE,0xd4a07b],
+  [ 36,8,2.6,268,'tower',PIER,0x956c67],
+  [ 33,5,1.9,178,'dome',FLUTE,0x947268],
+  [ 36,5,4.1,158,'cap',LEDGE,0x809fab],
+  [ 34,3,3.1,201,'book',GLASS,0x528b91],
   [-27,6,3.1,230,'cap',GLASS,0x466897],
   [-29,15,4.5,154,'book',LEDGE,0x766280],
   [-24,29,3.7,246,'spire',BRACE,0xb6a682],
@@ -36,8 +36,17 @@ const skyline=[
   [  9,36,4.5,263,'tower',FLUTE,0x896c84],
   [ 19,30,4.3,146,'cap',BRACE,0x565883],
   [ 27,21,3.5,314,'book',GLASS,0x798761],
-  [ 26,10,3.4,149,'dome',FLUTE,0x64837f],
-  [ 29,8,3.9,211,'spire',LEDGE,0x978170]
+  [ 42,10,3.4,149,'dome',FLUTE,0x64837f],
+  [ 39,12,3.9,211,'spire',LEDGE,0x978170],
+  // Above Vesper the skyline turns north across the bay. Leave low
+  // warehouse roofs between the clusters to frame the taller crowns.
+  [-19,-14,2.8,197,'book',PANEL,0x508795],
+  [-12,-22,3.6,285,'crown',PIER,0xa97476],
+  [ -2,-24,3.3,228,'tower',FLUTE,0xb58571],
+  [  1,-22,2.4,153,'cap',LEDGE,0x62869a],
+  [ 11,-23,3.7,303,'wings',GLASS,0x638a9b],
+  [ 23,-15,3.1,236,'spire',BRACE,0xa8879a],
+  [ 27,-16,2.7,170,'book',GLASS,0x5f8596]
 ]
 
 function beacon(site,spec,colors){

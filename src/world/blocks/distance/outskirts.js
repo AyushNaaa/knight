@@ -9,30 +9,30 @@ import { slipways } from './slipways.js'
 import { vast,boxed } from './vast.js'
 import { attachment } from '../../attach.js'
 import { annex } from '../../street/map.js'
-import { limits } from '../../atlas.js'
+import { limits,bounds } from '../../atlas.js'
 
-// The playable islands, their channels and a strip of open water around
-// them stay clear: the outer city starts across the water on every side.
-const reserved=(x,z,pad)=>limits.some(r=>x>r.west-pad&&x<r.east+pad&&z>r.north-pad&&z<r.south+pad)
-// Pave only outside that ground.
-function clearEast(x,z1,z2,pad=90){
-  for(const r of limits)if(r.north-pad<z2&&r.south+pad>z1&&r.east+pad>x)x=Math.max(x,r.east+pad)
-  return x
-}
-function clearSouth(z,x1,x2,pad=90){
-  for(const r of limits)if(r.west-pad<x2&&r.east+pad>x1&&r.south+pad>z)z=Math.max(z,r.south+pad)
-  return z
+// Project the entire flight envelope, with camera orbit, onto each
+// block's local axes. Far faces visible from Kiln must survive culling.
+const {west,east,north,south}=bounds
+const extent={
+  centerX:(east+west)/2,center:(south+north)/2,
+  halfWidth:(east-west)/2+28,halfDepth:(south-north)/2+28,ceiling:530,
+  edge(x,z){
+    let square=Infinity
+    for(const r of limits){
+      const dx=Math.max(0,r.west-x,x-r.east),dz=Math.max(0,r.north-z,z-r.south)
+      square=Math.min(square,dx*dx+dz*dz)
+    }
+    return Math.sqrt(square)
+  }
 }
 
-// Allow the whole orbit of the camera around a player at any edge.
-const borough={center:544,halfWidth:962,halfDepth:696,wall:941,end:1218,ceiling:530}
-const crossing={...borough,center:-27,halfDepth:1268}
-// The inland annex is a second walkable rectangle beyond the old boundary.
-const south={left:annex.avenues[0],right:annex.avenues.at(-1),end:annex.crossings.at(-1)}
-const inland=area=>{
-  const reach=south.end+28, top=area.center-area.halfDepth
-  return {...area,center:(top+reach)*.5,halfDepth:(reach-top)*.5,annex:south}
-}
+// Build the first row of lots on the same grid as the paving below.
+// Keep water between the third island and the new shore.
+const eastColumn=Math.ceil((east+90-12)/82)
+const eastBank=12+eastColumn*82-41
+const kiln=limits.find(r=>r.east===east)
+const southRow=Math.ceil((kiln.south+90+2)/74)
 const center=n=>n===-1?-82.5:74*n-2
 
 // In a long view, skip the subpixel faces of the ironwork and railings.
@@ -97,17 +97,19 @@ function trimmed({mesh,ranges,near}){
   }
 }
 
-function parcel(extent,b,k,n,tiles,near=false,row=n===17){
+function place(b,k,n,tiles,near=false,row=n===17){
   const roll=rng(66411+73571*k+2611*n)
   // At the edge of town the grid gives way to the winding streets
   // beyond it. Keep the waterfront and nearby lanes straight.
-  const bend=near || n<2?0:Math.min(1,Math.max(0,Math.abs(k)-18,n-23)/9)
+  const lateral=k>0?Math.min(k-eastColumn-3+Math.max(0,n-southRow-3),k-18):Math.abs(k)-18
+  const bend=near || n<2?0:Math.min(1,Math.max(0,lateral,n-23)/9)
   const district=n*.19+k*.036
   const x=k*82+12+bend*(97*Math.sin(district)+15*Math.sin(k*.56+n*.16))
   const z=center(n)+bend*(69*Math.cos(k*.224+n*.098)+12*Math.sin(k*.15-n*.48))
   const yaw=near ? row ? Math.PI:-Math.sign(k)*Math.PI*.5 :
     bend*(.21*Math.cos(district)+.091*Math.sin(k*.52+n*.11))
-  if(reserved(x,z,near?0:90))return
+  // Include the entire 64 m shop lot at the concave annex corner.
+  if(extent.edge(x,z)<(near?32:90))return
   const site=lot(b,x,z,yaw,roll,extent)
   b.push(x,0,z,yaw)
   if(near)avenue(b,site,k,n,tiles,row)
@@ -123,16 +125,16 @@ function paving(b,x1,x2,z1,z2){
 export function outskirts(ctx,atlas,washes,tiles){
   const material=distanceLight(ctx,atlas,washes,tiles)
   const skyline=distantAir(ctx)
-  const place=parcel.bind(null,inland(ctx.crossing===true?crossing:borough))
   const banks=vast(ctx,material,skyline)
   for(const dir of [-1,0,1]){
     const row=[],district=[]
     if(dir){
-      for(let n=-1;n<=16;n++)row.push(b=>place(b,dir*12,n,tiles,true))
+      const column=dir<0?-12:eastColumn
+      for(let n=-1;n<=(dir<0?16:southRow-1);n++)row.push(b=>place(b,column,n,tiles,true,false))
       for(let n=-1;n<=40;n++)district.push(b=>{
         if(n===0)slipways(b,dir)
         const a=n<0?-135:n===0?-42:n*74-39, c=n<0?-42:n*74+35
-        let k=n<18?13:12
+        let k=dir>0 && n<southRow?eastColumn+1:n<18?13:12
         // East of the new island the detailed city carries on further, so
         // the far shore is built, not a void.
         const reach=dir>0&&n<=26?2850:1820, most=dir>0?48:31
@@ -143,8 +145,7 @@ export function outskirts(ctx,atlas,washes,tiles){
         }
         const inner=12+dir*(n<=17?1004:943), outer=12+dir*(k*82-29)
         if(k>12){
-          if(dir>0){const from=clearEast(inner,a,c);if(outer>from)paving(b,from,outer,a,c)}
-          else paving(b,inner,outer,a,c)
+          paving(b,dir>0 && n<southRow?eastBank:inner,outer,a,c)
         }
         if(n===17&&dir<0)paving(b,12+dir*943,12+dir*1004,1280,c)
       })
@@ -161,7 +162,7 @@ export function outskirts(ctx,atlas,washes,tiles){
       }
       for(let k=-11;k<=11;k++)district.push(b=>{
         const beside=k===west-1||k===east+1, within=k>=west&&k<=east
-        paving(b,-29+k*82,53+k*82,clearSouth(beside||within?bottom:1280,-29+k*82,53+k*82),2995)
+        paving(b,-29+k*82,53+k*82,beside||within?bottom:1280,2995)
         for(let n=within?last+2:beside?last+1:18;n<=40;n++)place(b,k,n)
       })
     }
@@ -169,15 +170,15 @@ export function outskirts(ctx,atlas,washes,tiles){
   }
   // North of the river, beside the old quarter: the banks continue on
   // both sides so no direction looks out on bare ground.
-  const north=[]
-  for(const dir of [-1,1])for(let n=-17;n<=-10;n++){
-    north.push(b=>{
-      const first=dir>0?19:13, last=dir>0?36:31
+  for(const dir of [-1,1]){
+    const flank=[]
+    for(let n=-18;n<=-10;n++)flank.push(b=>{
+      const first=dir>0 && n>=-14?17:13, last=dir>0?36:31
       for(let k=first;k<=last;k++)place(b,dir*k,n)
       paving(b,12+dir*(first*82-41),12+dir*(last*82+41),74*n-39,74*n+35)
     })
+    banks.push(strip(ctx,material,flank,false))
   }
-  banks.push(strip(ctx,material,north,false))
   // Across the northern bay, facing the old quarter's waterfront.
   const bay=[]
   for(let n=-27;n<=-19;n++)bay.push(b=>{
@@ -189,13 +190,13 @@ export function outskirts(ctx,atlas,washes,tiles){
 }
 
 // The outer city follows the camera on the stage: each bank shows only the
-// parts in view, and the haze only when the horizon is.
+// parts in view, and the distant skyline only when the horizon is.
 const view=attachment('outskirts',(ctx,skyline,banks)=>{
   const trims=banks.map(bank=>bank.ranges?trimmed(bank):boxed(bank))
   const frustum=new Frustum(),clip=new Matrix4()
   ctx.tick((t,dt,camera)=>{
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth)
-    // Skip the full-screen haze on a dive or when looking straight
+    // Skip the full-screen skyline on a dive or when looking straight
     // up. Include both upper corners, even when the camera is banked.
     const world=camera.matrixWorld.elements,projection=camera.projectionMatrix.elements
     const w=1/projection[0],h=1/projection[5],span=Math.hypot(1,w,h)
