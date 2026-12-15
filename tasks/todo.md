@@ -203,7 +203,7 @@ neo-noir future city and swaps in a Beyond-style hero built in Blender.
 - [x] Compare the latest available pilot reference, current standing hands, hip silhouette, running stride and wall contacts. Research first-person traversal.
 - [x] Relax idle arms, hands and fingers. Slim the rear silhouette and stabilize running and climbing. Preserve the suit, emblem and cape.
 - [x] Refine steering, pace changes, wall transitions and follow-through without losing traversal reach or changing controls.
-- [ ] Check fixed-step sequences and compare animated poses from several angles. Test release and verify live.
+- [x] Check fixed-step sequences and compare animated poses from several angles. Test release and verify live.
 
 ### Movement review
 
@@ -214,3 +214,4 @@ neo-noir future city and swaps in a Beyond-style hero built in Blender.
 - Climb: lateral hip travel fell from 131 to 47 mm. Hands and feet plant, hold still while loaded, then lift. A stationary climber holds every pad still.
 - Mechanics, after Mirror's Edge Catalyst and Dying Light 2: a bend carries its speed around the arc at walk, run and sprint, and a reversal still brakes through zero. A sprint starts at running pace and builds to full speed over about 0.6 s, so the stride lengthens with speed. Walk, run and stopping distances are unchanged. Physics version 3.1.
 - Checks: 195 unit tests. Locomotion sheets (`node test/locomotion.mjs <label> [rev] [--gait=walk|jog|sprint]`) compare rear, profile and front views of the release and the new build. In-game chase-camera shots on Meridian. Chrome gameplay suite (startup 22.8 s, glide and drive medians 16.7 ms, five bridges both ways) and frontier checks pass locally.
+- Live (fd77300 on https://ayushnaaa.github.io/knight/): the deployed bundle carries the new pose constants. The Chrome gameplay suite passed (startup 23.9 s, glide median 16.7 ms, drive median 16.7 ms, p95 33.3 ms, five bridges with no gaps). Chase-camera idle, jog and sprint shots on Meridian showed no browser errors. No physical phone or controller was tested.
