@@ -192,9 +192,11 @@ function flyingFoot(joints,key,spot,settle) {
 
 // Clearances throughout the recovery, from toe-off to the next landing.
 // Reflect the controls at either end for zero speed through the ground.
-const runLift=[0,.079,.19,.25,.213,.13,.086,.061,.061,.046,0]
+// Recover the heel behind the body, then let the lower leg fall as the
+// knee passes the hip. Reserve the high knee drive for a full sprint.
+const runLift=[0,.07,.166,.209,.164,.099,.061,.044,.038,.029,0]
 const runReach=[0,.026,.046,.053,.067,.073,.066,.046,.003,-.037,0]
-const dashLift=[0,.096,.224,.305,.333,.322,.299,.248,.166,.084,0]
+const dashLift=[0,.092,.212,.292,.291,.242,.196,.151,.098,.054,0]
 const dashReach=[0,.049,.042,.043,.046,.041,.023,.022,-.011,-.031,0]
 const walkHeight=[.191,.222,.245,.244,.224,.196,.165,.143,.128,.115,.106]
 function path(points,u) {
@@ -539,7 +541,7 @@ function stepUp(root,legs,rise,start) {
 }
 
 function stance(side,lead) {
-  return {target:V(side*.128,0,side*lead*.085-.064),yaw:side*(side===lead ? .111 : .272)}
+  return {target:V(side*.123,0,side*lead*.056-.043),yaw:side*(side===lead ? .111 : .272)}
 }
 
 function ankle(leg,base,lead,slide,sink,prior,carry) {
@@ -692,15 +694,17 @@ function arm({joints,pose},leg,body) {
   const clock=t%22.8
   const flexion=side>0 ? smooth(1.64,2.46,clock)-smooth(2.73,4.08,clock)
     : smooth(11.37,12.01,clock)-smooth(12.43,13.64,clock)
-  const drift=.027*sin(t*1.94+side)+.022*sin(.83*t)-.052*settle-.04*flexion
-  const swing=mix(-.176+side*.061+drift,-.211+.438*drive+.028*side,move)
-  const lift=mix(swing,-.089+.118*dash+(.789+.331*dash)*drive+.029*side,run)
-  const bend=mix(.325+.094*side+.029*breath+.174*flexion,.388+.163*drive,move)
-  const flex=mix(bend,1.633+.155*drive+.073*side*sin(phase-.53)+dash*(.22*drive-.136),run)
+  // Knight's bind arms are straight. Specify the actual elbow angle,
+  // letting the forearm come forward a little as the shoulder hangs back.
+  const drift=.013*sin(t*1.94+side)+.011*sin(.83*t)-.026*settle-.018*flexion
+  const swing=mix(-.108+side*.018+drift,-.157+.324*drive+.012*side,move)
+  const lift=mix(swing,-.255-.035*dash+(.62+.214*dash)*drive,run)
+  const bend=mix(.225+.024*side+.017*breath+.072*flexion,.318+.098*drive,move)
+  const flex=mix(bend,1.23+.082*drive+.04*side*sin(phase-.53)+dash*(.115+.12*drive),run)
   const back=run*smooth(.55,-.78,drive)
-  const wide=smooth(.166,.269,side*(knee.x-joints.hip.b.position.x))
-  const out=.317+.012*side+.102*move-.124*run+.051*dash+.077*run*(1-drive*drive)
-    +.102*back-.062*steer*side+.065*abs(steer)+.115*wide
+  const wide=move*smooth(.166,.269,side*(knee.x-joints.hip.b.position.x))
+  const out=.178+.008*side+.039*move-.012*run+.028*dash+.02*run*(1-drive*drive)
+    +.012*back-.062*steer*side+.065*abs(steer)+.094*wide
   const clavicle=chest.clone().multiply(aim(0,-side*(.048+.037*move*drive),side*(breath*.019-.038+.055*run)))
   let braceUpper,braceFore,braceWrist
   if(brace>0) {
@@ -730,12 +734,12 @@ function arm({joints,pose},leg,body) {
     }
     return frame.clone().multiply(aim(-fwd,-side*cross,side*(spread-PI*.25)))
   }
-  const cross=.17+.068*move+.063*run
-  const upper=pointArm(lift,out,cross-.138*run+.174*back,braceUpper)
-  const release=.58*run*(1-run)+.81*brace*(1-brace)+.11*abs(steer)+.145*wide+.115*move*(1-drive*drive)
-  const fore=pointArm(lift+flex-.436,.183+.012*side-.045*run+.144*back+release,cross-.218*back,braceFore)
-  const lag=-.068+.055*side*move*sin(phase-.62)+.026*sin(t*1.81)-.048*(1-move)*flexion
-  const wrist=pointArm(lift+flex+lag-.436,.115+.054*side*move*sin(phase),cross+.095-.132*back,braceWrist)
+  const cross=.104+.064*move+.113*run
+  const upper=pointArm(lift,out,cross-.138*run-.08*back,braceUpper)
+  const release=.29*run*(1-run)+.81*brace*(1-brace)+.11*abs(steer)+.145*wide+.065*move*(1-drive*drive)
+  const fore=pointArm(lift+flex,.069+.052*move-.06*back+release,cross-.218*back,braceFore)
+  const lag=-.052+.065*side*move*sin(phase-.62)+.012*sin(t*1.81)-.027*(1-move)*flexion
+  const wrist=pointArm(lift+flex+lag,.018+.077*move+.041*side*move*sin(phase),cross+.14-.132*back,braceWrist)
   const open=body.beam ? reach(body.beam,body,side,drive,clavicle,upper,fore,wrist) :
     body.ready ? sweep(body.ready,side,chest,clavicle,upper,fore,wrist) : 0
   pose('shoulder'+key,clavicle)
@@ -744,11 +748,11 @@ function arm({joints,pose},leg,body) {
   pose('hand'+key,wrist)
   let i=0
   for(const digit of ['index','middle','ring','pinky','thumb']) {
-    const curl=.031*sin(1.62*t+side-.4*i)+.046*sin(.787*t+i*.56)+.048*move*drive
-    const loose=[.153,.282,.342,.41,.089][i]
+    const curl=.016*sin(1.62*t+side-.4*i)+.022*sin(.787*t+i*.56)+.024*move*drive
+    const loose=[.5,.62,.72,.83,.3][i]
     const closing=[.82,.91,.93,.96,.256][i]
-    const gather=(1-move)*flexion*(.128+.084*sin(.51*i))
-    const grip=run*(.91-.24*dash*smooth(.48,-.82,drive))
+    const gather=(1-move)*flexion*(.067+.038*sin(.51*i))
+    const grip=run*(.61-.14*dash*smooth(.48,-.82,drive))
     const curlAmount=mix(mix(loose,closing,grip)+curl+gather,.045+.04*i,brace)
     const amount=mix(curlAmount,.037+.043*i+curl,open)
     for(let k=1;k<=3;k++) {
@@ -1120,12 +1124,12 @@ export function movement({table,root,uniforms,feet,eyes}) {
     const sway=move*sin(phase-.246)
     const twist=move*cos(phase-.079+.408*run+.58*dash)
     const bob=move*cos(phase*2-(.54+1.34*run-1.08*dash))
-    const hipTilt=.058*weight+.047*sway-.023*steer+.19*(slope?.bank||0)
-    const hipYaw=-(.091+.047*dash)*twist-.109*steer-.066*brace
-    const hip=aim(.036+.082*run+.076*dash+.28*sink,hipYaw-.13*lead*sink,hipTilt-.065*lead*sink)
-    const center=V(.051*weight+.006*sin(.98*t)+sway*(.034-.019*run)+steer*(.014+.036*run),
-      .923-.024*move-.058*run-.011*dash-bob*(.021+.025*run-.005*dash)+.0029*breath-.011*settle,
-      -.025+.025*move-.049*run-.033*dash+.004*sin(phase*2)*move)
+    const hipTilt=.031*weight+.021*sway-.023*steer+.19*(slope?.bank||0)
+    const hipYaw=-(.06+.019*dash)*twist-.083*steer-.039*brace
+    const hip=aim(.024+.058*run+.038*dash+.28*sink,hipYaw-.13*lead*sink,hipTilt-.065*lead*sink)
+    const center=V(.024*weight+.003*sin(.98*t)+sway*(.021-.013*run)+steer*(.014+.036*run),
+      1.01-.065*move-.075*run-.009*dash-bob*(.019+.003*run+.003*dash)+.0029*breath-.011*settle,
+      -.015+.015*move-.023*run-.017*dash+.002*sin(phase*2)*move)
     if(beam) {
       center.x+=.36*beam.roll-.026*weight*beam.weight
       center.y-=.033*beam.weight*(1-.69*run)
@@ -1217,7 +1221,10 @@ export function movement({table,root,uniforms,feet,eyes}) {
           base.z+=dz*(1-ratio)
         }
         const limit=base.y-off.y+sqrt(max(0,(leg.reach-.0028)**2-min(bound*bound,dx*dx+dz*dz)))
-        center.y=min(center.y,limit)-.002*sat(1-abs(center.y-limit)/.008)**2
+        // Approach full extension along an exponential so the knee eases
+        // into its lock instead of clipping the hip at the top of a stride.
+        const soft=.01
+        if(center.y>limit-soft)center.y=limit-soft*Math.exp((limit-soft-center.y)/soft)
         spot.set(base.x,clearance,base.z).addScaledVector(forward,-leg.dz)
       }
       if(active && !leg.air && !slide) {
@@ -1231,11 +1238,11 @@ export function movement({table,root,uniforms,feet,eyes}) {
     for(const leg of legs) leg.knee=leg.solve(leg.hip.add(center),leg.ankle,leg.heading,leg.pitch,leg.bend,
       kneeAxis(leg,move,sink,steer)+(ready ? -.099*leg.side*ready.press : 0),leg.tilt)
     const accent=sin(phase*2-.57)*move
-    let pitch=.031+.024*move+.19*run+.186*dash+.103*lean+.018*accent-.021*breath+
+    let pitch=.031+.024*move+.129*run+.124*dash+.079*lean+.011*accent-.021*breath+
       (landing ? (.923-.408*run+.174*impact.folded)*sink : 0)+(.106+.138*move)*(slope?.pitch||0)
-    let yawBody=(.103+.099*run+.035*dash)*twist+.074*brace+.197*sight.yaw+.073*steer+
+    let yawBody=(.074+.067*run+.023*dash)*twist+.049*brace+.197*sight.yaw+.073*steer+
       (landing ? impact.twist*lead*sink : 0)
-    let rollBody=.047*weight-.039*sway-(.147+.125*run+.137*dash)*steer*move+.01*sin(1.764*t)+
+    let rollBody=.029*weight-.023*sway-(.12+.099*run+.109*dash)*steer*move+.01*sin(1.764*t)+
       (landing ? impact.tilt*lead*sink : 0)-.088*(slope?.bank||0)+(beam?.roll||0)
     if(ready) {
       pitch=mix(pitch-.079*ready.lift,.866,ready.fold)

@@ -475,6 +475,23 @@ def build_armature():
     return arm
 
 
+def ease(start, end, y):
+    t = max(0., min(1., (y - start)/(end - start)))
+    return t*t*(3 - 2*t)
+
+
+def fit_pelvis(mesh):
+    # Taper the top of the thighs into the waist. Flatten the posterior
+    # contour without moving the abdomen or changing the socket spacing.
+    for vertex in mesh.data.vertices:
+        x, y, z = from_blender(vertex.co)
+        if abs(x) < .18 and .60 < y < 1.14:
+            taper = ease(.60, .81, y) * ease(1.09, .93, y)
+            draw = ease(.68, .91, y) * ease(1.14, .96, y)
+            vertex.co = to_blender((x*(1 - .065*taper), y, z*(1 - .145*draw*ease(.018, -.065, z))))
+    mesh.data.update()
+
+
 def weigh(mesh, arm):
     bpy.ops.object.select_all(action='DESELECT')
     mesh.select_set(True)
@@ -483,11 +500,25 @@ def weigh(mesh, arm):
     bpy.ops.object.parent_set(type='ARMATURE_AUTO')
     names = list(JOINTS)
     groups = {g.index: names.index(g.name) for g in mesh.vertex_groups}
+    hip = names.index('hip')
+    thighs = [names.index('upperleg_l'), names.index('upperleg_r')]
     joints, weights = [], []
     unweighted = 0
     for v in mesh.data.vertices:
-        pairs = sorted(((g.weight, groups[g.group]) for g in v.groups if g.weight > 1e-4),
-                       reverse=True)[:4]
+        influence = {groups[g.group]: g.weight for g in v.groups if g.weight > 1e-4}
+        x, y, z = from_blender(v.co)
+        if abs(x) < .18 and y > .78:
+            # Blender's heat weights follow the long femurs well above
+            # the hip joints. Let the back of the suit ride the pelvis,
+            # retaining more flexion at the front for a raised knee.
+            back = ease(.045, -.075, z)
+            fixed = ease(.865 - .085*back, 1.045 - .085*back, y)
+            for j in thighs:
+                if j in influence:
+                    transfer = influence[j]*fixed
+                    influence[j] -= transfer
+                    influence[hip] = influence.get(hip, 0.) + transfer
+        pairs = sorted(((w, j) for j, w in influence.items() if w > 1e-4), reverse=True)[:4]
         total = sum(w for w, _ in pairs)
         if total <= 0:
             unweighted += 1
@@ -627,6 +658,7 @@ def main(out):
     mesh = build_mesh(verts, faces)
     arm = build_armature()
     joints, weights = weigh(mesh, arm)
+    fit_pelvis(mesh)
     out.parent.mkdir(parents=True, exist_ok=True)
     export(out, mesh, joints, weights, arms)
     export_grapple(out.with_name('grapple.glb'))

@@ -12,14 +12,15 @@ import { tether } from './motion/tether.js'
 import { stance } from './motion/stance.js'
 import { wallRun } from './motion/wallrun.js'
 
-export const PHYSICS_VERSION = '3.0'
+export const PHYSICS_VERSION = '3.1'
 
 const G = 23.5
 const { clamp } = MathUtils
 const home = new Vector3(-1.5,0,13.5)
 const flat = v => Math.hypot(v.x,v.z)
 const onFoot = state => state === 'ground' || state === 'land'
-const pace = input => input.walk ? 2.55 : input.run ? 17.4 : 7.6
+const RUN = 7.6, BUILD = 20
+const pace = input => input.walk ? 2.55 : input.run ? 17.4 : RUN
 // Free flight: below AIR_HOP m/s a jump is steered directly. Above
 // AIR_CARRY the path can only be bent, by AIR_LEAN m/s² of sideways pull
 // and never faster than AIR_TURN rad/s.
@@ -367,9 +368,12 @@ export function createMotor(ctx) {
   function walk(dt,input,grip) {
     const driver = support.s?.dynamic && support.s.tag === 'car' ? support : null
     if (driver) follow(dt)
-    delta.copy(intent).multiplyScalar(pace(input))
-    if (action.mode === 'ground' && (input.run || input.grip)) passPier(input,false)
     const rx = v.x-support.vx, rz = v.z-support.vz, pace0 = Math.hypot(rx,rz)
+    // The first steps reach a run at once. Past that, a sprint builds over
+    // about half a second so the stride lengthens with the speed instead of
+    // snapping to full pace, the way traversal games carry momentum.
+    delta.copy(intent).multiplyScalar(Math.min(pace(input),Math.max(RUN,pace0+BUILD*dt)))
+    if (action.mode === 'ground' && (input.run || input.grip)) passPier(input,false)
     // Speed the feet cannot use has to go somewhere: a fast landing is
     // rolled out, a quicker one skids, and so does a stop from a sprint.
     const wanted = pace0 > .1 ? Math.max(0,(delta.x*rx+delta.z*rz)/pace0) : 0
@@ -395,12 +399,29 @@ export function createMotor(ctx) {
     else if (action.mode === 'land' && remaining > 0)
       delta.multiplyScalar(grip ? 0 : Math.min(1,1.4*dt/remaining))
     else {
-      const braking = (v.x-support.vx)*delta.x+(v.z-support.vz)*delta.z < 0
-      // Keep the response to a turn short at full stride. A fast stop
-      // should still finish within a step of the edge.
       const drive = input.walk ? 28 : input.run ? 94 : 56
       const stop = Math.max(44,Math.min(146,8.3*pace0))
-      delta.clampLength(0,dt*(braking ? Math.max(stop,drive) : drive))
+      const braking = rx*delta.x+rz*delta.z < 0
+      const budget = dt*(braking ? Math.max(stop,drive) : drive)
+      const tx = rx+delta.x, tz = rz+delta.z, target = Math.hypot(tx,tz)
+      const turning = Math.abs(rz*tx-rx*tz) > 1e-5
+      delta.clampLength(0,budget)
+      // A straight interpolation cuts across the inside of the velocity
+      // circle and brakes even a steady run around a gentle bend. Follow
+      // the arc instead, blending back to a braking pivot on hard reversals.
+      if (turning && pace0 > .1 && target > .1 && !driver) {
+        const dot = rx*tx+rz*tz
+        const carry = MathUtils.smoothstep(dot/(pace0*target),-.3,.6)
+        if (carry > 0) {
+          const angle = Math.atan2(rz*tx-rx*tz,dot)
+          const change = target-pace0
+          const fraction = Math.min(1,budget/Math.max(.001,Math.hypot(change,angle*(target+pace0)*.5)))
+          const scale = (pace0+fraction*change)/pace0
+          const c = Math.cos(angle*fraction)*scale, s = Math.sin(angle*fraction)*scale
+          delta.x += carry*(rx*c+rz*s-rx-delta.x)
+          delta.z += carry*(rz*c-rx*s-rz-delta.z)
+        }
+      }
     }
     v.add(delta)
     v.y = support.s?.vy || 0

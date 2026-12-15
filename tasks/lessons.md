@@ -72,3 +72,6 @@
 - Compare water under the same camera and simulation time, isolating the surface from falling streaks. A small crop between ring crests gives a false negative.
 - Report frame times while travelling separately from stationary samples. Record the drawing buffer resolution and startup phases.
 - Check approaching traffic over the canopy opening and dismount interval. A clear exit at the start can be occupied by the time the pilot reaches the street.
+- Inspect the skinned silhouette over multiple gait phases from behind and in profile. A neutral front render cannot reveal hip wobble or rigid hand poses.
+- Find gait phase from ankle separation (feet passing is mid-stance). The lowest point of a swinging foot is not mid-swing, and using it inverted my first hip-bob retime.
+- Near full extension a few millimetres of leg shortfall reads as 10-20 degrees of knee bend. Measure knee angles directly, not hip height alone, and raise hip targets with a soft limit rather than a hard clamp.

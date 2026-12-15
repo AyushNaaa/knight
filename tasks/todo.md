@@ -197,3 +197,20 @@ neo-noir future city and swaps in a Beyond-style hero built in Blender.
 - Reviewed 16 live views, the deployed pilot, retracted and extended cape, Sable, wildlife and wet streets against the supplied references. Local sheets are out/knight-horizons.png, out/knight-models.png and out/knight-weather.png. The three-island plan is 44.18% larger by boundary area including water. The last skyline uses simplified geometry with a fade from 6200 to 7800 m. The playable city keeps its facade contrast.
 - The live river, channel and harbor tests measured 8950, 6738 and 3950 brighter pixels with rain. Repeated dry frames were identical. Touch, rotation, the simulated controller, braking, reversing, swimming and 12 reset/glide cycles passed. Geometry and texture counts held at 500 and 125 across the reset samples. No physical phone or controller was tested.
 - Live Chrome on Iris Xe started in 26.6 s (review) and 25.4 s (tour). Median glide was 16.7 ms. Moving drive median was 16.9 ms, p95 33.6 ms at 1105 px internal width. The separate tour measured 16.7 ms median in each district at widths of 974 to 1280 px. Meridian p95 reached 33.4 ms. These are short samples with adaptive graphics. Local results above show the variance.
+
+## Knight movement overhaul
+
+- [x] Compare the latest available pilot reference, current standing hands, hip silhouette, running stride and wall contacts. Research first-person traversal.
+- [x] Relax idle arms, hands and fingers. Slim the rear silhouette and stabilize running and climbing. Preserve the suit, emblem and cape.
+- [x] Refine steering, pace changes, wall transitions and follow-through without losing traversal reach or changing controls.
+- [ ] Check fixed-step sequences and compare animated poses from several angles. Test release and verify live.
+
+### Movement review
+
+- Standing: the bind arms are straight, so the old 25 degree forearm offset pushed the hands back. Elbows now rest at about 13 degrees. Fingers cascade from index to pinky (about 30 to 55 degrees through the three joints) with a relaxed thumb. The hip stands 6.5 cm higher than release, so the knees go from 43-47 to 13-17 degrees.
+- Rear silhouette: the back of the pelvis rides the hip bone instead of the femurs (hero.py weights) and is tapered and flattened. Hip roll, yaw and sway are halved in the run.
+- Run: vertical hip travel fell from 87 to 48 mm and lateral from 34 to 18 mm. On the backswing the hands stayed 17 cm outside the shoulder; they now stay within 6-8 cm (abduction and backswing yaw reduced). The forearm crosses towards the sternum on the forward swing.
+- Walk: the hip now stands 3 cm taller through the stride. Mean stance knee is 31 degrees (49 at release, 42 in the first pass) with no added jerk (peak second difference 1.8 mm per frame). Full extension uses an exponential approach, not a hard clip.
+- Climb: lateral hip travel fell from 131 to 47 mm. Hands and feet plant, hold still while loaded, then lift. A stationary climber holds every pad still.
+- Mechanics, after Mirror's Edge Catalyst and Dying Light 2: a bend carries its speed around the arc at walk, run and sprint, and a reversal still brakes through zero. A sprint starts at running pace and builds to full speed over about 0.6 s, so the stride lengthens with speed. Walk, run and stopping distances are unchanged. Physics version 3.1.
+- Checks: 195 unit tests. Locomotion sheets (`node test/locomotion.mjs <label> [rev] [--gait=walk|jog|sprint]`) compare rear, profile and front views of the release and the new build. In-game chase-camera shots on Meridian. Chrome gameplay suite (startup 22.8 s, glide and drive medians 16.7 ms, five bridges both ways) and frontier checks pass locally.

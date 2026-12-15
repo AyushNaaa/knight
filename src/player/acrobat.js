@@ -536,7 +536,7 @@ export function acrobat({rig,root,uniforms}) {
   // the wrist, allowing the arm to fold back as the body passes the palm.
   function plant(side,target,over,release,climbing=false) {
     const {upper,fore}=arms[side]
-    const ray=target.clone().sub(clavicle(side,over?2:13,climbing?28:19))
+    const ray=target.clone().sub(clavicle(side,over?2:13,19))
     const reach=upper+fore
     if(climbing){
       // Give up height near the limits of the reach, retaining the depth
@@ -551,7 +551,7 @@ export function acrobat({rig,root,uniforms}) {
     const length=climbing ? clamp(distance,.15,reach-.007)
       : max(.214,distance>limit?limit+.113*Math.tanh((distance-limit)/.113):distance)
     ray.normalize()
-    const pole=over?V(side,.49,-.55):V(side,-.15,-1.42)
+    const pole=over?V(side,.49,-.55):climbing?V(side*.76,-1,-.35):V(side,-.15,-1.42)
     const x=ray.clone().cross(pole).normalize()
     const y=ray.negate()
     const axis=Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)))
@@ -597,9 +597,9 @@ export function acrobat({rig,root,uniforms}) {
     const push=drive*drive
     const tilt=h*(12+4*pulse-6*next)+5*drive
     const settle=v.y<0 ? smooth(.235,.016,action.touchdown??Infinity) : 0
-    const hip=roll(7*drive+h*5).multiply(pitch(-8+8*contact)).multiply(yaw((16+6*turn)*drive))
+    const hip=roll(3*drive+h*3).multiply(pitch(-5+5*contact)).multiply(yaw((7+3*turn)*drive))
     const back=roll(tilt).multiply(pitch(6+17*contact+8*tuck-6*push)).multiply(yaw(h*(11+10*pulse)-11*drive))
-    pelvis.set(.071*drive-.032*h,.934-.164*contact-.055*tuck+.032*push,-.25-.085*contact+.06*adjust)
+    pelvis.set(.027*drive-.019*h,.934-.164*contact-.055*tuck+.016*push,-.25-.085*contact+.06*adjust)
     if(settle>0) {
       hip.slerp(pitch(2),settle)
       pelvis.lerp(V(0,.89,-.075),settle)
@@ -663,12 +663,23 @@ export function acrobat({rig,root,uniforms}) {
     pelvis.z-=max(0,front-distance)
   }
 
-  // Match the root velocity through the loaded part of the stroke, then
-  // ease out towards each end as the opposite hand and toe take over.
-  function stroke(angle,speed){
-    const d=angle*speed, edge=.625
-    const center=clamp(d,-edge,edge)
-    return center+(1-edge)*Math.tanh((d-center)/(1-edge))
+  // Zero phase is mid-plant. Cancel travel exactly while loaded, brake
+  // to the end of the reach, then arc back. The return meets the next
+  // stroke with continuous velocity, even on a sideways traverse.
+  function stroke(phase,speed,reach){
+    const d=Math.abs(phase), slope=Math.abs(speed)/reach
+    if(!slope)return 0
+    const planted=min(.38,.52/slope)
+    const peak=min(1.5,2/slope-planted)
+    const travel=d<=planted ? d : d<peak ? d-.5*(d-planted)**2/(peak-planted)
+      : .5*(peak+planted)*cos(.5*PI*(d-peak)/(PI-peak))
+    return -Math.sign(phase)*speed*travel
+  }
+  // The shoe or palm leaves the surface just as the stroke brakes.
+  function liftOff(phase,slope){
+    const planted=slope>0 ? min(.38,.52/slope) : .38
+    const t=sat((Math.abs(phase)-planted)/(PI-planted))
+    return .5-.5*cos(PI*t)
   }
   // The leading shoe follows the hand onto the rail. The other heel
   // folds clear of the canvas. Recover the regular stride earlier on
@@ -725,27 +736,32 @@ export function acrobat({rig,root,uniforms}) {
     return smooth(2.2,1.61,bottom)*smooth(.17,.62,bottom)*weight
   }
 
-  let cycle=0
+  let cycle=0, vertical=0, lateral=0
   function wall(age,dt,first,v,beat,lip) {
     // Spring back, trailing the feet until there is a wall to push on.
     const extend=lip ? smooth(0,.149,lip.time)*(lip.shelf ? 1 : smooth(.69,1.41,lip.above)) : 0
     const trail=lip ? smooth(0,.142,lip.time)*smooth(-.12,.57,lip.above) : 0
-    const cross=clamp(v.x/6,-1,1)
+    const ease=first?1:1-Math.exp(-dt*24)
+    vertical=mix(vertical,clamp(v.y,-14,14),ease)
+    lateral=mix(lateral,clamp(v.x,-6,6),ease)
+    const cross=lateral/6
+    const moving=smooth(.08,2,Math.hypot(vertical,lateral))
     // Reach across the wall under a low brace. Lengthen the planted
     // part of each lateral stroke as the upward stride levels out.
-    const across=lip ? 0 : smooth(5.7,.2,v.y)
-    const stride=mix(.129,.296,across), reachSide=mix(.103,.313,across)
-    const high=smooth(6,14,v.y)
+    const across=lip ? 0 : smooth(5.7,.2,vertical)
+    const stride=mix(.125,.192,across), reachSide=mix(.132,.224,across)
+    const legRise=mix(.268,.13,across), armRise=mix(.31,.16,across)
+    const high=smooth(6,14,vertical)
     const stretch=beat.style===0 ? 1 : 0
     const dash=beat.style===1 ? 1 : 0
     const crouch=beat.style===2 ? 1 : 0
     const cut=beat.style===3 ? 1 : 0
     const wide=beat.style===4 ? 1 : 0
-    const rate=TAU*(1.71+.52*high+.08*dash+.062*Math.abs(cross)+.12*beat.variation)
+    const rate=TAU*(1.6+.48*high+.055*dash+.09*Math.abs(cross)+.07*beat.variation)
     if(first) cycle=(beat.foot>0 ? 0 : PI)+rate*age+1.21*(beat.variation-.5)
-    else cycle+=rate*dt
+    else cycle+=rate*dt*moving
     const drive=sin(cycle), press=cos(cycle)
-    const sweep=sin(cycle+.31), pull=cos(cycle+.31)
+    const sweep=sin(cycle+.48), pull=cos(cycle+.48)
     beat.plant=press<0 ? 1 : -1
     const accent=cos(cycle*2)
     const absorb=1-smooth(.036,.254,age)
@@ -755,10 +771,10 @@ export function acrobat({rig,root,uniforms}) {
     const low=.084*absorb+.044*crouch
     const emphasis=sin(age*3.8+beat.variation*TAU)
     const tilt=-6*cross-6*beat.foot*absorb
-    const hip=roll(tilt+6*drive).multiply(pitch(11+4*dash)).multiply(yaw(-(14+8*cut)*drive))
-    const back=roll(tilt-(7+6*cut)*drive).multiply(pitch(22+6*absorb+4*crouch-2*stretch+2.7*accent))
-      .multiply(yaw((15+7*cut-4*wide)*drive))
-    pelvis.set(.034*drive-.056*press,.874-low+.024*accent,-.134-.042*absorb-.012*crouch-.019*accent)
+    const hip=roll(tilt+2.2*drive).multiply(pitch(6+2*dash)).multiply(yaw(-(5+3*cut)*drive))
+    const back=roll(tilt-(5+3*cut)*drive).multiply(pitch(16+5*absorb+3*crouch-2*stretch+1.4*accent-3*high))
+      .multiply(yaw((10+4*cut-2*wide)*drive))
+    pelvis.set(.014*drive-.019*press,.89-low+.01*accent,-.16-.028*absorb-.012*crouch-.006*accent)
     if(lip) {
       const tuck=lip.shelf ? smooth(1.62,.98,lip.above) : 0
       // Fold the knees until the palm can turn over the low outer band.
@@ -785,17 +801,16 @@ export function acrobat({rig,root,uniforms}) {
     }
     spine(hip,back,roll(.45*tilt).multiply(pitch(-31+9*absorb-8*high)).multiply(yaw(21*cross-6*drive)))
     for(const {side,solve,socket,reach} of legs) {
-      const push=side*press
-      const arc=Math.asin(side*drive)
-      const lead=push>0 ? side*drive : stroke(arc,min(1.47,v.y/(.332*rate)))
-      const step=push>0 ? side*drive : stroke(arc,6/(stride*rate))
+      const footPhase=Math.atan2(-side*drive,-side*press)
+      const lead=stroke(footPhase,vertical/rate,legRise)/legRise
+      const step=stroke(footPhase,lateral/rate,stride)
       const start=socket.clone().applyQuaternion(hip).add(pelvis)
-      const lift=max(0,push)**2
+      const lift=moving*liftOff(footPhase,max(Math.abs(vertical)/legRise,Math.abs(lateral)/stride)/rate)
       const angle=side*(.12+.114*lift+.052*wide)
-      let rock=(-50-14*lead+43*lift)*D
-      const x=side*(.169+.02*wide+.042*lift)+stride*cross*step
-      const y=.523-low+(.332-.171*across)*lead-.044*lift
-      const z=.349-(.305+.038*dash-.03*crouch+.038*emphasis*side)*lift
+      let rock=(-41-11*lead+29*lift)*D
+      const x=side*(.125+.012*wide+.018*lift)+step
+      const y=.341-low+legRise*lead-.026*lift+.105*side*beat.foot*(1-moving)
+      const z=.349-(.217+.022*dash-.02*crouch+.02*emphasis*side)*lift
       const end=V(x,y,z)
       const brace=lip?.rail&&side===beat.hand ? smooth(.96,.38,lip.above) : 0
       if(brace)end.lerp(V(side*.215,lip.above+.14,.302),brace)
@@ -804,17 +819,19 @@ export function acrobat({rig,root,uniforms}) {
       if(trail) end.lerp(V(side*.271,.52+.122*side,-.371+.14*side),trail*(1-brace))
       const a=end.x-start.x,b=end.z-start.z
       const down=Math.sqrt(max(.012,(reach-.014)**2-a*a-b*b))
-      end.y=max(start.y-down,end.y)
-      solve(start,end,angle,rock,0,side*(1.05+.088*lead-.35*lift+.045*wide+.114*Math.abs(cross)))
+      // Ease into extension to avoid snapping the knee at full reach.
+      const limit=start.y-down
+      if(end.y<limit+.052)end.y=limit+.052*Math.exp((end.y-limit)/.052-1)
+      solve(start,end,angle,rock,0,side*(.32+.072*lead-.07*lift+.036*wide+.12*Math.abs(cross)))
 
-      const aHand=Math.asin(-side*sweep)
-      const free=max(0,-side*pull)**2
-      const rise=free ? -side*sweep : stroke(aHand,min(1.366-.23*Math.abs(cross),v.y/(.347*rate)))
-      const slide=free ? -side*sweep : stroke(aHand,6/(reachSide*rate))
-      const span=.226+.022*wide-.011*dash+(.071+.017*emphasis)*free
-      const point=V(side*span+reachSide*cross*slide,
-        1.354-low+.014*stretch+(.347-.182*across)*rise,
-        .294-(.107+.012*cut)*free-reachIn)
+      const handPhase=Math.atan2(side*sweep,side*pull)
+      const free=moving*liftOff(handPhase,max(Math.abs(vertical)/armRise,Math.abs(lateral)/reachSide)/rate)
+      const rise=stroke(handPhase,vertical/rate,armRise)
+      const slide=stroke(handPhase,lateral/rate,reachSide)
+      const span=.231+.018*wide-.009*dash+(.054+.012*emphasis)*free
+      const point=V(side*span+slide,
+        1.407-low+.014*stretch+rise-.119*side*beat.foot*(1-moving),
+        .307-(.076+.01*cut)*free-reachIn)
       const plantWeight=shop?shopReach(shop,side,beat.foot,point,cross):0
       // Pass under the sill, then wrap the fingers onto its outer band.
       if(extend) {
@@ -957,15 +974,15 @@ export function acrobat({rig,root,uniforms}) {
     const w=away.x>0 ? -1 : 1
     wallSide=w
     const quick=smooth(6,30,Math.hypot(v.x,v.z))
-    wallStride=first ? 0 : wallStride+dt*TAU*(2.1+1.4*quick)
+    wallStride=first ? 0 : wallStride+dt*TAU*(1.84+.88*quick)
     const drive=sin(wallStride), swing=cos(wallStride)
     const out=31+11*quick
     const base=roll(w*out).multiply(pitch(13+11*quick))
-    const hip=base.clone().multiply(roll(-w*5*swing)).multiply(yaw(15*drive))
+    const hip=base.clone().multiply(roll(-w*3*swing)).multiply(yaw(8*drive))
     const back=base.clone().multiply(pitch(7)).multiply(yaw(-19*drive))
     const head=roll(.45*w*out).multiply(pitch(4+6*quick)).multiply(yaw(-w*7))
     // Far enough from the wall for the shoes to land on it under the lean.
-    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.74+.08*Math.abs(drive),-.04)
+    pelvis.set(-w*max(0,.86*sin(out*D)-.38),.765+.033*drive*drive,-.04)
     spine(hip,back,head)
     // From behind, a stride is depth. What reads is one leg long to the
     // brick while the other knee comes up high and out from the wall.
@@ -1246,8 +1263,9 @@ export function acrobat({rig,root,uniforms}) {
     if(hoist && action.hoist<.14) clearWall(action.holdDist||.35)
     // A moving wall or sudden obstruction can reverse an IK target in
     // one tick. Give the joint an arc through those interruptions.
+    // Fast catches need enough arm speed to keep a planted palm in place.
     const step=dt*(mode==='wall' && elapsed>.115
-      ? mix(24,35+4*smooth(7.8,11,v.y),smooth(.132,.219,age)) : 28)
+      ? mix(24,35+16*smooth(8,14,v.y),smooth(.132,.219,age)) : 28)
     const threshold=cos(.5*min(PI,step))
     for(const {b,last} of bones) {
       const q=b.quaternion
