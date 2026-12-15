@@ -163,7 +163,7 @@ neo-noir future city and swaps in a Beyond-style hero built in Blender.
 - [x] Cover outer channel rain and verify toggle and surface response. Remove remaining distance wash and inspect island and horizon views.
 - [x] Repair frontier coverage for parked arrivals, hull contacts and clearance. Verify coast, bridges and movement.
 - [x] Review Blender props, measure moving street frame times and startup, optimize without losing visible detail.
-- [ ] Run unit, production, device and live checks and record remaining limitations.
+- [x] Run unit, production, device and live checks and record remaining limitations.
 
 ### Review of the continuation
 
@@ -188,4 +188,12 @@ neo-noir future city and swaps in a Beyond-style hero built in Blender.
 ## Knight combined release
 
 - [x] Check the merged models, scene and night lighting in the production build. All 191 unit tests passed. Chrome completed the model, bridge, skyline, water, driving and reboarding checks. Startup took 68.8 s, with a 33.3 ms median and 34.5 ms p95 for the moving drive sample at 843 px wide.
-- [ ] Repeat frontier checks after the traffic fix, verify Pages and run the production Chrome and device suites.
+- [x] Repeat frontier checks after the traffic fix, verify Pages and run the production Chrome and device suites.
+
+### Production review for 29779af
+
+- Pages run 49460282161 succeeded. Verified the deployed shader and Knight title. Chrome review, device simulation and tour each exited cleanly on https://ayushnaaa.github.io/knight/. See out/knight-live-review.log, out/knight-devices.log, out/knight-tour.log and out/final-frontier.log locally.
+- Local frontier rerun passed 31/31 eligible summons, two approaches on foot, six crash cases, refusal at 2.59 m overhead, open glide launch and 20 coastal limits. All five bridge routes passed in both directions against live geometry. The street trial connected in 14 of 16 directions.
+- Reviewed 16 live views, the deployed pilot, retracted and extended cape, Sable, wildlife and wet streets against the supplied references. Local sheets are out/knight-horizons.png, out/knight-models.png and out/knight-weather.png. The three-island plan is 44.18% larger by boundary area including water. The last skyline uses simplified geometry with a fade from 6200 to 7800 m. The playable city keeps its facade contrast.
+- The live river, channel and harbor tests measured 8950, 6738 and 3950 brighter pixels with rain. Repeated dry frames were identical. Touch, rotation, the simulated controller, braking, reversing, swimming and 12 reset/glide cycles passed. Geometry and texture counts held at 500 and 125 across the reset samples. No physical phone or controller was tested.
+- Live Chrome on Iris Xe started in 26.6 s (review) and 25.4 s (tour). Median glide was 16.7 ms. Moving drive median was 16.9 ms, p95 33.6 ms at 1105 px internal width. The separate tour measured 16.7 ms median in each district at widths of 974 to 1280 px. Meridian p95 reached 33.4 ms. These are short samples with adaptive graphics. Local results above show the variance.
