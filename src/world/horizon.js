@@ -29,7 +29,7 @@ function rooftops(ctx){
 
 export function horizon(ctx,props){
   const {sun,night,mist}=ctx.u
-  const material=new ShaderMaterial({name:'Harbour stone and lanterns',uniforms:{sun,night,mist},
+  const material=new ShaderMaterial({name:'Observatory lanterns',uniforms:{sun,night,mist},
     vertexShader:`
       attribute float _part;
       varying float part;
@@ -53,44 +53,14 @@ export function horizon(ctx,props){
         vec3 N=normalize(n),V=normalize(cameraPosition-world);
         float edge=pow(1.-clamp(dot(V,N),0.,1.),3.);
         float spec=pow(max(dot(reflect(-V,N),sun),0.),22.);
-        vec3 color;
-        if(part>5.5){
-          float shelf=.65+.35*sin(world.y*.35+world.x*.016+sin(world.z*.073));
-          color=mix(vec3(.047,.027,.055),vec3(.18,.069,.088),shelf);
-          if(part>7.5)color=vec3(.034,.115,.076);
-          float exposure=.5+.5*dot(N,sun);
-          color*=.62+1.42*exposure;
-          color+=vec3(.67,.17,.21)*(edge*.48+.45*max(0.,N.y)+spec);
-          color+=vec3(.52,.18,.23)*(1.-smoothstep(-22.,-17.,world.y));
-        }else{
-          color=part<.5?vec3(.035,.023,.04):part<1.5?vec3(.38,.14,.084):
-            part<2.5?vec3(.12,.027,.09):vec3(.025,.091,.115);
-          color=color*(.44+.44*dot(N,sun))+vec3(1.,.21,.26)*(edge*.37+spec);
-          if(part>3.5)color=part<4.5?vec3(2.32,.022,.063):vec3(1.76,1.31,1.23);
-        }
-        vec3 haze=air(color,world);
-        if(part>5.5)haze=mix(haze,color,.48*(1.-smoothstep(600.,1890.,distance(cameraPosition,world))));
-        gl_FragColor=vec4(haze,1.);
+        vec3 color=part<.5?vec3(.035,.023,.04):part<1.5?vec3(.38,.14,.084):
+          part<2.5?vec3(.12,.027,.09):vec3(.025,.091,.115);
+        color=color*(.44+.44*dot(N,sun))+vec3(1.,.21,.26)*(edge*.37+spec);
+        if(part>3.5)color=part<4.5?vec3(2.32,.022,.063):vec3(1.76,1.31,1.23);
+        gl_FragColor=vec4(air(color,world),1.);
       }`})
   const rand=rng(25317)
   const lanterns=rooftops(ctx)
-  const rocks=[]
-  // The headland is beyond the outer flight boundary. Vary height and
-  // spacing in groups to leave channels between the outcrops.
-  for(let i=0;i<105;i++){
-    const x=-1640+i*43
-    const high=56+178*(.5+.5*Math.sin(x*.008))**2
-    rocks.push(new Vector3(x,-23,-1550-rand()*310),new Vector3(x,-23,1910+rand()*340))
-    for(const p of rocks.slice(-2))p.height=high*(.46+rand()*.61)
-    if(i%2===0){
-      const z=-1450+i*35
-      for(const side of [-1260-rand()*260,2560+rand()*260]){
-        const p=new Vector3(side,-23,z)
-        p.height=high*rand()
-        rocks.push(p)
-      }
-    }
-  }
   for(const p of lanterns){
     for(const [a,b,r] of [[0,13,6.6],[13,19,5.8],[19,24,4.2],[24,31,3],[31,47,.81]])
       ctx.solid(p.x,p.y+(a+b)/2,p.z,2*r,b-a,2*r,{r,tag:'spire'})
@@ -103,17 +73,14 @@ export function horizon(ctx,props){
       ctx.scene.add(mesh)
       return mesh
     })
-    const matrices=sites.map(p=>{
-      const scale=p.height!=null?new Vector3(95+rand()*66,p.height,85+rand()*72):new Vector3(1,1,1)
-      return new Matrix4().makeRotationY(rand()*6.283).scale(scale).setPosition(p)
-    })
+    const matrices=sites.map(p=>new Matrix4().makeRotationY(rand()*Math.PI*2).setPosition(p))
     const origin=new Vector3(Infinity,0,0)
     ctx.tick((t,dt,camera)=>{
       origin.copy(camera.position)
       for(const mesh of meshes)mesh.count=0
       sites.forEach((p,i)=>{
         const d=p.distanceToSquared(origin)
-        if(d>distance*distance||!ctx.inView(p,p.height==null?50:360))return
+        if(d>distance*distance||!ctx.inView(p,50))return
         const mesh=meshes[d<500**2?0:1]
         mesh.setMatrixAt(mesh.count++,matrices[i])
       })
@@ -123,7 +90,7 @@ export function horizon(ctx,props){
       }
     })
   }
-  instances('Observatory',lanterns,1500)
+  instances('Observatory',lanterns,4000)
   // The outer city stands where the basalt headlands used to.
   ctx.horizon={lanterns,headlands:0}
 }

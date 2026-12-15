@@ -24,7 +24,7 @@ CERAMIC, GRAPHITE, STEEL, VERMILION, MARKER, GLASS, DISPLAY, RUBBER = range(8)
 def sweeper(m, low):
     # A tapering, enameled vacuum tank over an exposed differential. The
     # rear nacelle takes the fine dust filter. The mast turns separately.
-    n = 8 if low else 16
+    n = 8 if low else 15
     m.bone = 0
     hull(m, GRAPHITE, [(-.55, .38, .31, .112), (-.36, .38, .42, .18),
                        (.33, .4, .39, .142), (.52, .41, .28, .092)], n, .44)
@@ -121,6 +121,11 @@ def sweeper(m, low):
         eye = d*.107+Y*1.221+Z*.28
         m.tube(DISPLAY, eye, Z, [(-.016, .046), (.006, .044)], n, 1.25)
         if not low:
+            # Lens guard over the forward display and an optical sensor
+            # on the rotating cheek share the head joint.
+            beam(m, GRAPHITE, d*.025+Y*1.306+Z*.263, d*.224+Y*1.303+Z*.254, .018, n=5)
+            m.tube(STEEL,d*.207+Y*1.218+Z*.274,Z,[(-.018,.031),(.008,.026)],8)
+            m.tube(GLASS,d*.207+Y*1.218+Z*.274,Z,[(.005,.024),(.016,.016)],8)
             m.tube(GRAPHITE, Y*1.207, d, [(.218, .084), (.324, .081)], 14)
             m.tube(STEEL, Y*1.207, d, [(.324, .061), (.329, .053)], 14)
             m.tube(VERMILION, Y*1.207, d, [(.33, .028), (.335, .026)], 10)
@@ -155,7 +160,11 @@ def bat(m, low):
             m.panel(2, [d*x+Y*y+Z*z for x, y, z in [
                 (.023, .057, .135), (.052, .097, .114), (.047, .048, .117)]], Z*.004)
             m.tube(3, d*.031+Y*.037+Z*.148, Z, [(-.011, .011), (.008, .005)], 7)
-            beam(m, 0, d*.025-Z*.078, d*.071-Y*.041-Z*.187, .021, .007)
+            m.tube(2, d*.009+Y*.02+Z*.179, Z, [(-.006,.009),(.007,.005)],5)
+            ankle = d*.071-Y*.041-Z*.187
+            beam(m, 0, d*.025-Z*.078, ankle, .021, .007)
+            for toe in (-1,1):
+                beam(m, 1, ankle, ankle+d*.008*toe-Y*.015-Z*.01,.004,.001,4)
             m.loft(2, [[d*x+Y*y-Z*z for x, z in [(0., .05), (.069, .185), (0., .214)]]
                        for y in (-.041, -.046)])
         m.bone = 1
@@ -170,7 +179,15 @@ def bat(m, low):
         membrane([root, wrist, tips[-1]])
         for i in range(4):
             b, c = tips[i:i+2]
-            membrane([wrist, b, (b+c)*.5+Z*(.051-i*.004), c])
+            midpoint = (b+c)*.5+Z*(.051-i*.004)
+            if low:
+                membrane([wrist,b,midpoint,c])
+            else:
+                # A shallow belly between fingers gives the membrane
+                # curvature while both edges stay attached to the bones.
+                belly = (wrist+midpoint)*.5+Y*.024
+                membrane([wrist,b,midpoint,belly])
+                membrane([wrist,belly,midpoint,c])
         if not low:
             elbow = d*.16+Y*.031+Z*.068
             beam(m, 0, root, elbow, .024, .017, 6)

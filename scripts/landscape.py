@@ -1,6 +1,5 @@
 """Vanta harbour silhouettes. Coordinates in metres, Y up."""
 from math import cos, sin, tau
-from random import Random
 from flightkit import X, Y, Z
 
 def crown(m,low):
@@ -23,24 +22,10 @@ def crown(m,low):
         rib=[(u*r+Y*h) for h,r in [(12,6.7),(19,5.64),(23,3.14),(24,3)]]
         m.loft(1,[[p+v*d+u*e for d,e in [(-.096,-.13),(.096,-.13),(.096,.13),(-.096,.13)]] for p in rib])
         if low: continue
+        # Fascia and a tapered inset follow each facet of the roof.
+        m.panel(3,[u*r+v*d+Y*h for r,d,h in [(6.57,.14,12.53),(6.37,1.46,12.53),
+                  (5.53,1.04,18.48),(5.68,.14,18.48)]],u*.17)
         for h in [3,5,7,9]:
             m.panel(1,[u*6.53+v*d+Y*(h+y) for d,y in [(-1.64,0),(1.64,0),(1.64,.13),(-1.64,.13)]],u*.24)
         for side in [-1,1]:
             m.tube(5,u*6.46+v*(side*1.1),Y,[(2.3,.041),(8.12,.041)],4)
-
-def basalt(m,low):
-    # A broken columnar volcanic headland. Erosion undercuts lower bands.
-    rand=Random(7221)
-    for i in range(13 if low else 31):
-        a=i*2.39996
-        radius=(i%13)/13
-        at=(X*cos(a)+Z*sin(a))*radius*.88
-        h=(1-.7*radius)*rand.uniform(.56,1.19)
-        w=rand.uniform(.19,.45)*(1 if i<13 else .56)
-        wall=[]
-        n=7
-        face=[(X*cos(a+j*tau/n)+Z*sin(a+j*tau/n))*w*rand.uniform(.88,1.15) for j in range(n)]
-        for y,r in [(-.26,1.3),(.23,1.12),(.56,.84),(.87,.93),(.99,.69)]:
-            wall.append([at+X*(.12*y)+v*r+Y*(h*y+rand.uniform(-.018,.018)) for v in face])
-        m.loft(6+i%2,wall)
-        m.loft(8,[wall[-1],[p+Y*.023 for p in wall[-1]]])

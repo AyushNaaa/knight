@@ -32,6 +32,23 @@ def hull(m, mat, rows, n, power=.7):
     m.loft(mat, [[(x*rx, cy+y*ry, z) for x, y in ring] for z, cy, rx, ry in rows])
 
 
+def duct(m, mat, hub, count, profile):
+    """Revolve a closed nacelle section, welding the last sector to the first."""
+    base = len(m.vertices)
+    stride = len(profile)
+    for j in range(count):
+        direction = X*cos(j*tau/count)+Z*sin(j*tau/count)
+        for r, h in profile:
+            m.vertices.append(hub+direction*r+Y*h)
+            m.parts.append(mat)
+            m.bones.append(m.bone)
+    for j in range(count):
+        a, b = base+j*stride, base+(j+1)%count*stride
+        for k in range(stride):
+            l = (k+1)%stride
+            m.faces.append((a+k, a+l, b+l, b+k))
+
+
 def aerocar(m, low):
     # Paint, smoked glass, white bars, brake lights, crimson lift cells,
     # brushed metal. Distinct upper and underbody so a fly-by reads below.
@@ -56,8 +73,8 @@ def aerocar(m, low):
         if low:
             continue
         for r, z, material in [(.213, -2.445, 5), (.27, -2.37, 1), (.297, -2.29, 5)]:
-            m.tube(material, hub, Z, [(z-.02, r), (z, r+.02), (z+.046, r+.017)], 14)
-        m.tube(1, hub, Z, [(-2.56, .083), (-2.53, .109)], 12)
+            m.tube(material, hub, Z, [(z-.02, r), (z, r+.02), (z+.046, r+.017)], 12)
+        m.tube(1, hub, Z, [(-2.56, .083), (-2.53, .109)], 10)
         m.tube(2, hub, Z, [(-2.565, .046), (-2.555, .046)], 12)
         # Wing fences, split canopy frame, air intakes and door sills.
         m.panel(5, [side*x+Y*y+Z*z for x, y, z in [
@@ -65,6 +82,11 @@ def aerocar(m, low):
         m.panel(1, [side*x+Y*y+Z*z for x, y, z in [
             (1.017, .62, .3), (1.11, .7, -.81), (1.12, .51, -.79),
             (1.062, .5, -.16)]], side*.15)
+        # Pinstriped sills, canopy rails and inset cooling channels.
+        beam(m, 5, (sign*.524,1.171,-.59), (sign*.489,1.173,.343), .028, n=5)
+        beam(m, 0, (sign*.708,.716,-1.5), (sign*.69,.72,1.44), .037, n=5)
+        m.panel(1, [side*x+Y*y+Z*z for x,y,z in [
+            (.227,.725,1.6),(.549,.706,1.6),(.651,.579,2.11),(.302,.602,2.11)]], Y*.047)
         for i in range(4):
             z = -.66+.14*i
             beam(m, 5, (sign*1.109, .52, z), (sign*1.107, .68, z-.067), .017)
@@ -73,7 +95,7 @@ def aerocar(m, low):
         beam(m, 2, (sign*.975, .53, .393), (sign*.87, .526, 1.44), .014)
         beam(m, 1, (sign*.432, .24, 1.72), (sign*.43, .19, -2.), .119)
         for z in (-1.7, -.28, .86):
-            m.tube(4, side*.45+Z*z, Y, [(.096, .115), (.142, .153)], 10)
+            m.tube(4, side*.45+Z*z, Y, [(.096, .115), (.142, .153)], 8)
     beam(m, 3, (-.71, .514, -2.34), (.71, .514, -2.34), .038)
     if not low:
         hull(m, 0, [(-.916, 1.17, .516, .056), (-.47, 1.23, .563, .064),
@@ -82,7 +104,7 @@ def aerocar(m, low):
 
 
 def drone(m, low):
-    n = 8 if low else 14
+    n = 7 if low else 12
     hull(m, 0, [(-.41, .04, .11, .06), (-.23, .055, .29, .101),
                 (.093, .023, .31, .128), (.4, .002, .182, .074)], n)
     m.tube(1, O, Y, [(-.184, .093), (-.121, .218), (.029, .242)], n)
@@ -92,39 +114,63 @@ def drone(m, low):
     m.tube(1, eye, axis, [(-.05, .134), (.065, .144), (.098, .127)], n)
     m.tube(3, eye, axis, [(.096, .096), (.125, .078)], n)
     if not low:
+        # Recessed optical glass and the central scan emitter share the
+        # beam direction. The bearings below the cheeks carry the gimbal.
         m.tube(5, eye, axis, [(.081, .141), (.112, .128)], n)
-        m.tube(3, eye, axis, [(.123, .071), (.138, .038)], n)
+        m.tube(1, eye, axis, [(.117, .074), (.137, .061), (.149, .029)], n)
+        m.tube(3, eye, axis, [(.145, .029), (.152, .023)], n)
+        hull(m, 1, [(-.425,.032,.094,.04),(-.307,.047,.228,.071)], 8)
+        for i in range(3):
+            z = -.29+i*.063
+            beam(m, 5, (-.101, .133+i*.009, z), (.101, .133+i*.009, z), .012, n=4)
         for sign in (1, -1):
+            side = X*sign
+            m.tube(0, eye, side, [(.09,.073),(.154,.066)], 8)
+            m.tube(5, eye, side, [(.149,.039),(.165,.029)], 8)
             beam(m, 5, (sign*.13, .021, -.31), (sign*.216, .246, -.451), .014, .008)
             beam(m, 2, (sign*.16, .027, .373), (sign*.062, .027, .412), .016)
     for i in range(4):
         a = pi*.25+pi*.5*i
         radial = X*sin(a)+Z*cos(a)
         hub = radial*.58+Y*.038
-        beam(m, 0, radial*.204, hub, .051, .024)
-        # Open annulus, with stepped ribs and a concentric nacelle.
-        radial_steps = 10 if low else 20
-        for j in range(radial_steps):
-            def ring(k):
-                direction = X*cos(k*tau/radial_steps)+Z*sin(k*tau/radial_steps)
-                return [hub+direction*r+Y*y for r, y in [
-                    (.171, -.031), (.214, -.024), (.218, .024), (.184, .039)]]
-            m.loft(1 if low or j % 5 else 4, [ring(j), ring(j+1)])
-        m.tube(5, hub, Y, [(-.054, .036), (.036, .049), (.065, .021)], n)
-        if not low:
-            for j in range(4):
-                e = X*cos(j*pi*.5)+Z*sin(j*pi*.5)
-                side = np.cross(e, Y)
-                m.panel(6+i, [hub+r*e+w*side+Y*y for r, w, y in [
-                    (.024, -.021, -.006), (.164, -.008, -.008), (.16, .025, .012), (.037, .014, .011)]],
-                    Y*.009)
-            beam(m, 4, hub-radial*.224+Y*.046, radial*.21+Y*.078, .011)
+        # Keep the rotating disc clear. The fixed arm seats in the outer
+        # shroud and continues *under* the blades to support the motor.
+        beam(m, 0, radial*.204, hub-radial*.19, .054, .029, 5)
+        beam(m, 1, hub-radial*.197-Y*.032, hub-Y*.05, .014, .011, 4)
+        lip = [(.172,-.039),(.214,-.029),(.217,.025),(.18,.037)]
+        duct(m, 1, hub, 10 if low else 20, lip)
+        m.tube(5, hub, Y, [(-.06,.035),(.034,.043),(.057,.021)], 6 if low else 10)
+        if low:
+            # Keep one rotating pair at distance so the ducts still read
+            # as occupied without the separate near-field blade surfaces.
+            tangent = np.cross(radial, Y)
+            m.loft(6+i, [[hub+radial*r+tangent*w+Y*h for w,h in
+                         [(-.021,0),(0,.007),(.021,0),(0,-.007)]]
+                         for r in (-.157,.157)])
+            continue
+        m.tube(1, hub, Y, [(.052,.023),(.063,.016)], 6)
+        for j in range(4):
+            e = X*cos(j*pi*.5)+Z*sin(j*pi*.5)
+            tangent = np.cross(e, Y)
+            # Opposite pairs spin in opposite directions. Mirror both the
+            # leading edge sweep and the pitch to keep thrust upwards.
+            across = tangent*(-1 if i%2 else 1)
+            blade = []
+            for r, sweep, chord, pitch in [(.022,0,.015,.011),(.108,.004,.024,.007),(.16,.017,.012,.003)]:
+                p = hub+r*e+sweep*across
+                tilt = chord*across+pitch*Y
+                blade.append([p-tilt,p+Y*.006,p+tilt,p-Y*.004])
+            m.loft(6+i, blade)
+            # Four small status lamps set into the shroud.
+            beam(m, 4, hub+e*.199-tangent*.026+Y*.031,
+                 hub+e*.199+tangent*.026+Y*.031, .007, n=4)
+        beam(m, 4, hub-radial*.224+Y*.046, radial*.21+Y*.078, .011, n=4)
 
 
 def dragon(m, low):
     # Body axis is a chain of hinged plates. Each ring carries its own energy
     # gasket. The vertex shader animates all parts from the same spine.
-    n = 7 if low else 15
+    n = 6 if low else 12
     def center(z):
         return np.array([0., np.interp(z, [-24,-10,3,8,14,18], [-1.7,-.3,.1,.12,2.75,4.7]), z])
     def radius(z):
@@ -133,12 +179,21 @@ def dragon(m, low):
     for i, z in enumerate(rings):
         c, r = center(z), radius(z)
         dr = unit(center(z+.7)-center(z-.7))
-        m.tube(1, c, dr, [(-1.01, r*.66), (1.04, r*.64)], n, .88)
+        m.tube(1, c, dr, [(-1.01, r*.66), (1.04, r*.64)], 6 if low else 8, .88)
         m.tube(0, c, dr, [(-.729, r*.93), (-.4, r), (.54, r*.94), (.695, r*.839)], n, .88)
         if i%2 == 0 or not low:
-            m.tube(2, c, dr, [(-.822, r*.761), (-.731, r*.761)], n, .87)
+            m.tube(2, c, dr, [(-.822, r*.761), (-.731, r*.761)], 6 if low else 10, .87)
         if i%2 == 0 or z>6:
-            beam(m, 4, c+Y*.758*r, c+Y*(r*1.38+.5)-Z*(.66*r+.41), .26*r, .042, n=5)
+            # The keel sweeps back in profile and tapers into fine points.
+            # On the rising neck, lean away from the following scale.
+            anchor = c+Y*.747*r
+            fin = Y*(r*.63+.5)-Z*(.66*r+.41)
+            sections = []
+            for t, width, chord in [(0,.19,.53),(.47,.123,.34),(1,.009,.022)]:
+                p = anchor+fin*t+Y*(.37*r*t*(1-t))
+                sections.append([p+X*x*r*width+Z*z*r*chord for x,z in
+                                 [(0,1),(1,0),(0,-1),(-1,0)]])
+            m.loft(4, sections)
         if low:
             continue
         for sign in (-1, 1):
@@ -150,7 +205,7 @@ def dragon(m, low):
                 (.99,.04,.48), (.9,-.48,.31), (.78,-.49,-.53),
                 (1.13,-.36,-1.36), (1.06,-.05,-.68)]], side*r*.16)
             beam(m, 2, c+side*r*.971+Y*.31*r+Z*.451,
-                 c+side*r*1.07+Y*.18*r-Z*.429, .039)
+                 c+side*r*1.07+Y*.18*r-Z*.429, min(.039,r*.09), n=4)
             if z>0:
                 beam(m, 4, c+side*.37*r-Y*.755*r, c+side*.76*r-Y*.46*r-Z*.62, .196, .077)
     # Split crown, cheek louvers, an articulated jaw and heat-sink teeth.
@@ -161,20 +216,35 @@ def dragon(m, low):
                 (22.,3.02,.791,.263), (23.12,3.06,.62,.147)], n)
     for sign in (-1, 1):
         side = sign*X
-        beam(m, 2, (sign*1.48,5.076,19.24), (sign*1.184,4.94,20.87), .351,.148)
+        # Set the narrow eye into a bevelled recess beneath the brow. Its
+        # swept lens sits proud of the cheek even when seen from below.
+        for material, x, height in [(1, 1.769, .31), (2, 1.801, .166)]:
+            m.panel(material, [side*(x-dx)+Y*(5.02+y*height)+Z*z for dx,y,z in [
+                (0,1.38,19.07),(.16,1.02,19.92),(.52,-.43,20.92),
+                (.221,-.57,20.14),(.062,-.26,19.52)]], side*(.24 if material==1 else .099), .04)
         m.panel(4, [side*x+Y*y+Z*z for x,y,z in [
             (.61,6.04,19.26),(1.737,5.87,17.21),(1.879,5.22,19.47),(.856,5.085,21.615)]],
             Y*.31)
         for i in (0,1):
             anchor = h+side*(.68+.509*i)+Y*(.98-.39*i)-Z*.418
             horn = anchor+side*(1.13+.9*i)+Y*(2.-i*.5)-Z*(4.283+i)
-            beam(m,4,anchor,horn,.53,.043,n)
+            edge=unit(horn-anchor)
+            across=unit(np.cross(edge,Y))
+            up=unit(np.cross(across,edge))
+            def horn_center(t):
+                return anchor+(horn-anchor)*t+(side*1.55-Y*1.13)*(t-t*t)
+            crest=[]
+            for t in np.linspace(0,1,4 if low else 7):
+                radius=.51*(1.-t)**1.16+.024
+                crest.append([horn_center(t)+radius*(across*cos(a)+up*1.12*sin(a))
+                              for a in (j*tau/8 for j in range(8))])
+            m.loft(4,crest)
             if not low:
-                edge=unit(horn-anchor)
-                for k in range(5):
-                    r=.577-k*.075
-                    m.tube(5 if k!=1 else 2, anchor+edge*k*.67, edge,
-                           [(0,r),(.28,r*.891)], 9)
+                for k in range(4):
+                    t=k*.146
+                    r=.61*(1.-t)**1.16
+                    tangent=unit(horn_center(t+.06)-horn_center(t))
+                    m.tube(5 if k!=1 else 2,horn_center(t),tangent,[(0,r),(.196,r*.91)],8)
         m.panel(0, [side*x+Y*y+Z*z for x,y,z in [
             (1.43,4.89,19.89),(1.271,4.837,20.969),(.946,4.337,21.73),
             (1.289,3.72,20.63),(1.948,3.54,17.441)]],side*.376)
@@ -191,7 +261,22 @@ def dragon(m, low):
                 x=sign*(.968-i*.052)
                 beam(m,5,(x,4.067,z),(x*.934,3.51-.164*(i%3==0),z+.09),.119,.018)
                 beam(m,5,(x,3.181,z),(x*.987,3.479,z-.069),.088,.012)
-            beam(m,2,(sign*.63,4.591,22.73),(sign*.36,4.538,23.13),.089,.104)
+            # Tapered intake flares on the snout, cheek whiskers, jaw hinge.
+            nostril = side*.443+Y*4.546+Z*23.076
+            nose = unit(side*.21+Y*.54+Z)
+            m.tube(4,nostril,nose,[(-.23,.221),(.089,.166)],9,.75)
+            m.tube(1,nostril,nose,[(.078,.135),(.104,.121)],9,.68)
+            m.tube(2,nostril,nose,[(.101,.089),(.112,.074)],8,.54)
+            hinge = side*1.456+Y*3.966+Z*19.247
+            m.tube(5,hinge,side,[(-.211,.391),(.279,.419),(.347,.327)],10)
+            m.tube(1,hinge,side,[(.339,.277),(.372,.248)],10)
+            m.tube(2,hinge,side,[(.369,.117),(.391,.096)],8)
+            whisker = []
+            for x,y,z,r in [(.67,4.12,22.42,.124),(1.54,4.14,22.51,.112),(2.46,4.39,21.6,.08),
+                            (3.28,4.89,19.83,.067),(4.31,5.74,17.19,.041),(4.56,6.28,15.01,.011)]:
+                whisker.append([side*(x+dx*r)+Y*(y+dy*r)+Z*(z+dx*r)
+                                for dx,dy in [(1,0),(0,1),(-1,0),(0,-1)]])
+            m.loft(5,whisker)
         beam(m,2,(sign*.331,3.648,20.04),(sign*.411,3.217,22.819),.103,.037)
         # Folded limbs with exposed pushrods, bearings and hooked toes.
         for forward in (1,-1):
@@ -255,7 +340,10 @@ def dragon(m, low):
                 v=max(.003,v)
                 row=[]
                 for u in np.linspace(0,1,divisions+1):
-                    curve=bend*sin(pi*u)*v*v+Y*.49*sin(pi*u)*sin(pi*v)
+                    # Loaded membranes bow between spars, with smaller
+                    # tension folds trailing from the root of each panel.
+                    fold=.54 if low else .59+.112*cos(4*pi*u)
+                    curve=bend*sin(pi*u)*v*v+Y*fold*sin(pi*u)*sin(pi*v)
                     row.append((1-v)*a+v*((1-u)*b+u*c)+curve)
                 sections.append(row+[p-Y*.126 for p in reversed(row)])
             m.loft(3,sections)
@@ -266,6 +354,9 @@ def dragon(m, low):
         sail(elbow,tips[3],tips[4],1.611)
         sail(shoulder,tips[4],tips[5],1.018)
         if not low:
+            # Exposed outer edge of the wing. The slot between these spars
+            # frames a narrow red light even when the wing banks away.
+            beam(m, 5, wrist+Y*.286, tips[0]+Y*.046,.081,.029)
             # Additional articulated lamellae along the leading edge.
             for i in range(7):
                 origin=wrist+(tips[0]-wrist)*(i+.32)/8
@@ -307,10 +398,22 @@ def airship(m, low):
         return
     for z,r in sections[1:-1]:
         m.tube(4,O,Z,[(z-.166,r+.061),(z,r+.133),(z+.166,r+.061)],n,.96)
+    # Continuous stringers across the envelope, with no internal caps.
     for a in np.arange(0,tau,tau/8):
         axis=X*cos(a)+Y*.96*sin(a)
-        for (z,r),(z1,r1) in zip(sections,sections[1:]):
-            beam(m,1,axis*r+Z*z,axis*r1+Z*z1,.062,n=5)
+        across=np.cross(axis,Z)
+        m.loft(1,[[axis*(r+dr)+Z*z+across*w for dr,w in
+                   [(-.046,-.077),(.056,-.047),(.056,.047),(-.046,.077)]]
+                  for z,r in sections])
+    for side in (-X,X):
+        # Wrap the raised bridge glass around the front of the gondola.
+        for i in range(3):
+            p = side*(1.58-.18*i)+Z*(6.19+.88*i)-Y*(6.42-.156*i)
+            m.panel(5,[p+side*dx+Y*y+Z*z for dx,y,z in
+                       [(0,0,0),(0,.56,0),(-.15,.675,.734),(-.15,.163,.734)]],side*.22)
+        beam(m,4,side*1.42-Y*6.95+Z*5.4,side*.76-Y*6.12+Z*9.56,.079,n=5)
+        beam(m,4,side*6.33+Y*3.7-Z*7.43,side*6.33+Y*3.7+Z*10.5,.13,n=6)
+        beam(m,4,side*6.33-Y*3.16-Z*7.43,side*6.33-Y*3.16+Z*10.5,.13,n=6)
     for y in (1,-1):
         mast=Y*y*5.8+Z*1.2
         beam(m,4,mast,mast+Y*y*3.3,.144,.056)
@@ -320,10 +423,10 @@ def airship(m, low):
 def crown(m,rng,center,radius,low):
     # Irregular leaf masses: spiralling polar rings break up each clump
     # instead of treating every branch termination as a sphere.
-    n = 4 if low else 7
+    n = 4 if low else 6
     spin = rng.random()*tau
-    levels = [(.26,-.52),(1,0),(.264,.72)] if low else [(.267,-.59),(.982,-.183),
-                                                           (.9,.331),(.36,.693)]
+    levels = [(.26,-.52),(1,0),(.264,.72)] if low else [(.267,-.59),(.964,-.183),
+                                                           (.91,.331),(.36,.693)]
     rings=[]
     for i,(w,y) in enumerate(levels):
         row=[]
@@ -333,6 +436,15 @@ def crown(m,rng,center,radius,low):
             row.append(center+radius*(spread+Y*(y+rng.uniform(-.142,.142))))
         rings.append(row)
     m.loft(0,rings)
+    if not low:
+        # Flattened sprays taper outside the crown, catching slivers of
+        # backlight. Spend the vertices saved on each inner ring here.
+        p = rings[1][0]
+        direction = unit(p-center)
+        cross = unit(np.cross(direction,Y))
+        m.loft(0, [[p+radius*(direction*t+cross*x+Y*(y+dy))
+                    for t,x,y in [(-.31,0,.11),(.09,.167,.19),(.33,0,.158),(.12,-.226,.17)]]
+                    for dy in (0,-.052)])
 
 
 def tree(m, low):
@@ -374,13 +486,14 @@ def bush(m, low):
 
 def main(out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    from landscape import crown as observatory, basalt
+    from landscape import crown as observatory
     glb=GLB()
+    glb.data['asset']['generator'] = 'vanta props.py'
     glb.data['nodes']=[]
     glb.data['scenes']=[{'nodes':[]}]
     for name,make in [('Aerocar',aerocar),('Drone',drone),('Dragon',dragon),
                       ('Airship',airship),('Bush',bush),('Tree',tree),
-                      ('Observatory',observatory),('Basalt',basalt)]:
+                      ('Observatory',observatory)]:
         for low in (False,True):
             label=name+('Low' if low else '')
             shells=Shells(label)
