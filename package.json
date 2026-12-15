@@ -1,8 +1,8 @@
 {
-  "name": "vanta",
+  "name": "knight",
   "version": "1.0.0",
   "private": true,
-  "description": "VANTA: Neo City. A free-roam grapple, glide and driving game across three neon islands. Forked from swing.",
+  "description": "Knight. A free-roam grapple, glide and driving game across three neon islands. Forked from swing.",
   "license": "MIT",
   "type": "module",
   "engines": {

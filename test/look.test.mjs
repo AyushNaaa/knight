@@ -12,7 +12,7 @@ function stage(low=false,accents=false){
   camera.updateMatrixWorld()
   const ctx={low,camera,u:{time:{value:0},paint:{value:1}},tick:fn=>ticks.push(fn)}
   const style=look(ctx)
-  // Vanta ships without the comic accents; raise them to test the mechanics.
+  // Knight ships without the comic accents; raise them to test the mechanics.
   if(accents)style.set('flourish',1)
   const frame=(t,dt=1/60)=>{
     ctx.u.time.value=t
@@ -26,7 +26,7 @@ test('quality levels scale every effect and low machines start lower',()=>{
   assert.equal(style.level,2)
   assert.equal(stage(true).style.level,1)
   frame(0)
-  assert.equal(ctx.u.tone.value.x,0,'Vanta prints no dot screens, even at the top level')
+  assert.equal(ctx.u.tone.value.x,0,'Knight prints no dot screens, even at the top level')
   assert.equal(ctx.u.tone.value.y,0,'nor hatching')
   assert.equal(ctx.u.press.value.x,.8)
   assert.equal(ctx.u.press.value.w,1,'lamp halos stay')
@@ -240,7 +240,7 @@ test('the print is shed as the picture shrinks and returns as it grows back',()=
   assert.equal(low.level,0,'a chosen level waits for the picture to grow back')
 })
 
-test('Vanta draws no comic accents unless asked',()=>{
+test('Knight draws no comic accents unless asked',()=>{
   const {ctx,style,frame}=stage()
   style.flourish('burst',new Vector3(0,2,0),1)
   frame(0)

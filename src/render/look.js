@@ -11,7 +11,7 @@ const {smoothstep,clamp}=MathUtils
 //   rim     hot edge of a cast shadow, lit corners    glass  sky mirrored in dark panes
 //   rooms   varied lamp colours behind windows        layers stepped haze between skylines
 //   glow    screened halo of lamps and signs          flourish  bursts, speed lines, impact panels
-// Vanta is drawn as a lit city, not a printed page: no dot screens,
+// Knight is drawn as a lit city, not a printed page: no dot screens,
 // hatching, doubled plates or comic bursts at any level. look.set() can
 // still raise each one.
 // The tone groups and the layered air are off at every level: they lift
