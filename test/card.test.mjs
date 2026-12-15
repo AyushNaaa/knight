@@ -25,7 +25,7 @@ test('the link opens the main page in a new tab',()=>{
   assert.match(html,/<span class="label">Open full game<\/span>/)
   assert.doesNotMatch(html,/<script|on\w+=/)
   // Preserve the project directory on subpath deployments.
-  assert.ok(fullGame('https://example.org/vanta/').includes('href="https://example.org/vanta/"'))
+  assert.ok(fullGame('https://example.org/knight/').includes('href="https://example.org/knight/"'))
   assert.match(fullGame('https://swing.example/x'),/ href="https:\/\/swing\.example\/"/)
   assert.match(fullGame('https://a.example/?"<'),/ href="https:\/\/a\.example\/"/)
 })

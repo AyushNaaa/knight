@@ -8,8 +8,8 @@ import { framed, fullGame } from './src/card.js'
 // HTML and need absolute URLs, so the page head is written for one address:
 // change `origin` in a fork.
 const site={
-  origin:'https://ayushnaaa.github.io/vanta',
-  title:'VANTA: Neo City',
+  origin:'https://ayushnaaa.github.io/knight',
+  title:'Knight',
   description:'Grapple to the skyline, glide between towers and drive the Sable across three neon islands. Free roam in your browser.',
   image:'share/card.jpg',
   imageAlt:'A black-suited hero glides on red-ribbed wings over a dark city under a red sky.',
@@ -86,7 +86,7 @@ async function icons(out){
   writeFileSync(out+'/apple-touch-icon.png',await draw(180))
   for(const size of [192,512])writeFileSync(out+`/icon-${size}.png`,await draw(size))
   writeFileSync(out+'/manifest.webmanifest',JSON.stringify({
-    name:site.title,short_name:'VANTA',start_url:'./',display:'standalone',
+    name:site.title,short_name:site.title,start_url:'./',display:'standalone',
     background_color:site.color,theme_color:site.color,
     icons:[
       {src:'./icon-192.png',sizes:'192x192',type:'image/png'},

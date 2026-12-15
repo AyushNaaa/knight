@@ -48,7 +48,7 @@ function markup() {
     <dialog aria-labelledby="pause-title">
       <article>
         <header>
-          <div><small>VANTA &nbsp; / &nbsp; 01</small><h2 id="pause-title">Paused</h2></div>
+          <div><small>Knight &nbsp; / &nbsp; 01</small><h2 id="pause-title">Paused</h2></div>
           ${config('resume','Resume','play','Esc')}
         </header>
         <div class="guide">
@@ -101,7 +101,7 @@ function markup() {
         ${credit}
       </article>
       <article class="chart" hidden>
-        <header><div><small>VANTA &nbsp; / &nbsp; 02</small><h2 id="chart-title">City map</h2></div>${config('map','Back','exit','Tab')}</header>
+        <header><div><small>Knight &nbsp; / &nbsp; 02</small><h2 id="chart-title">City map</h2></div>${config('map','Back','exit','Tab')}</header>
         <canvas width="1440" height="980" aria-label="City plan, north up. Select a destination to set a waypoint."></canvas>
         <footer><div><span aria-live="polite"></span><div class="keys">Arrows cycle landmarks &middot; Delete clears pin</div><div class="gamepad">D-pad cycles landmarks &middot; X clears pin</div></div><button type="button" class="clear" hidden>Clear pin</button></footer>
       </article>

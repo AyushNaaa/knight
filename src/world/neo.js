@@ -229,15 +229,18 @@ float stroke(vec2 p,vec2 a,vec2 b){
   return 1.-smoothstep(.08-width,.08+width,d);
 }
 float signboard(vec2 p){
-  // VANTA. Each letter is a small set of luminous tubes in local space.
+  // KNIGHT in local coordinates, mirrored onto the opposite hull.
   float glyph=floor(p.x+.5);
   vec2 q=vec2(p.x-glyph,p.y);
   vec2 tl=vec2(-.31,.53), tr=vec2(.31,.53), bl=vec2(-.31,-.53), br=vec2(.31,-.53);
-  vec2 top=vec2(0.,.53),bottom=vec2(0.,-.53);
-  if(glyph==0.)return max(stroke(q,tl,bottom),stroke(q,bottom,tr));
-  if(glyph==1.||glyph==4.)return max(max(stroke(q,bl,top),stroke(q,top,br)),stroke(q,vec2(-.2,-.14),vec2(.2,-.14)));
-  if(glyph==2.)return max(max(stroke(q,bl,tl),stroke(q,tl,br)),stroke(q,br,tr));
-  if(glyph==3.)return max(stroke(q,tl,tr),stroke(q,top,bottom));
+  vec2 top=vec2(0.,.53),bottom=vec2(0.,-.53),left=vec2(-.31,0.),right=vec2(.31,0.);
+  if(glyph==0.)return max(stroke(q,bl,tl),max(stroke(q,left,tr),stroke(q,left,br)));
+  if(glyph==1.)return max(max(stroke(q,bl,tl),stroke(q,tl,br)),stroke(q,br,tr));
+  if(glyph==2.)return max(stroke(q,top,bottom),max(stroke(q,tl,tr),stroke(q,bl,br)));
+  if(glyph==3.)return max(max(stroke(q,tr,tl),stroke(q,tl,bl)),
+    max(stroke(q,bl,br),max(stroke(q,br,right),stroke(q,right,vec2(.03,0.)))));
+  if(glyph==4.)return max(max(stroke(q,bl,tl),stroke(q,br,tr)),stroke(q,left,right));
+  if(glyph==5.)return max(stroke(q,tl,tr),stroke(q,top,bottom));
   return 0.;
 }
 void main(){
@@ -246,7 +249,7 @@ void main(){
   vec3 c;
   if(k==2){
     vec2 p=vec2((1.5-vL.z)*sign(vL.x),vL.y-.3);
-    float lettering=signboard(p*.367+vec2(2.,0.));
+    float lettering=signboard(p*vec2(.4,.367)+vec2(2.5,0.));
     float edge=max(abs(p.x)/8.36,abs(p.y)/3.05);
     float border=smoothstep(.93,.96,edge)*(1.-smoothstep(.982,1.,edge));
     float track=fract(p.x*.221+time*.35+channel);

@@ -25,7 +25,7 @@ const marks = {
   flag: '<path d="M4 2 2.4 22H5L6.2 3.5c6-3.4 7 4 16 .5l-.8 10.4c-6.1 3.3-9.6-4-15.6-.9z"/><path fill="var(--ink)" d="m7 5 4 .2-.5 4-4-.2zm3.6 4.2 4 1-.4 3-4-1zm4.2-3 4 1-.3 3.4-4-.5z"/>'
 }
 // The author's line at the foot of the pause menu.
-export const credit = '<small class="credit">VANTA · built on <a href="https://github.com/earthtojake/swing" target="_blank" rel="noopener">swing</a> by @earthtojake</small>'
+export const credit = '<small class="credit">Knight · built on <a href="https://github.com/earthtojake/swing" target="_blank" rel="noopener">swing</a> by @earthtojake</small>'
 
 export const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24">'+marks[name]+'</svg>'
 

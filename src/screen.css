@@ -35,14 +35,12 @@ input,textarea,[contenteditable]:not([contenteditable="false"]){
 #dawn[hidden]{display:none}
 #dawn.ready{visibility:hidden;opacity:0;pointer-events:none}
 #dawn-progress{display:block;width:clamp(190px,24vw,325px)}
-#dawn-title{margin-top:.2em;font:italic 800 clamp(44px,6.6vw,92px)/1 'Barlow Condensed',sans-serif;letter-spacing:.32em;color:#f4edf0;text-indent:.32em;text-align:center}
-#dawn-title span{display:block;margin-top:.45em;font-size:.24em;letter-spacing:.68em;color:#ff3352}
 #dawn-progress .progress{transform-origin:23px 82px;transform:scaleX(var(--fraction,.01));transition:transform .26s ease-out}
 #dawn-progress .sun{animation:sunrise 4.2s ease-out backwards}
 @keyframes sunrise {from{transform:translateY(38px)}}
 #dawn button{font:inherit;border:none;background:#ff3352;color:#0c0508;cursor:pointer;padding:.34em 1em;margin:.8em}
 @media(prefers-reduced-motion:reduce){#dawn-progress .sun{animation:none}}
 
-#dawn-phase {margin-top:32px;color:#cfabba;text-transform:uppercase;letter-spacing:.14em;font:600 12px Consolas,monospace}
+#dawn-phase {margin-top:8px;color:#cfabba;text-transform:uppercase;letter-spacing:.14em;font:600 12px Consolas,monospace}
 #dawn.error #dawn-phase {display:none}
 #dawn-message:not(:empty) {margin-top:18px;text-align:center;padding-inline:15px}
