@@ -2,7 +2,7 @@
 
 **[Play it in your browser](https://ayushnaaa.github.io/knight/)**
 
-Explore the world of Knight under a permanent crimson sky. Grapple to a rooftop, dive into the street canyons and call in the Sable to cross the harbour. Free roam starts at the summit.
+Explore Knight's world under a permanent crimson sky. Grapple to a rooftop, dive into the street canyons and call in the Sable to cross the harbour.
 
 [![The Knight skyline](docs/neo-city.jpg)](https://ayushnaaa.github.io/knight/)
 
